@@ -53,3 +53,7 @@ dotnet test LedgerLens.slnx --configuration Release --no-build \
 ```
 
 On the verification machine, twenty warm runs on 500 invoices and 1,000 payments took 115.90 ms total. The test checks expected results and stable output after a seed-42 shuffle. See [progress](PROGRESS.md#performance-and-limitations) for hardware and timing boundaries.
+
+## M5 matching and review
+
+The M5 automatic result identifies as `exact-reference-v2`. It retains the M4 evidence gate and reserves previously allocated or restored payment funds for review. A rejected upload that conflicts with an accepted payment identity or a uniquely matched invoice identity also requires review. Past M4 runs retain `exact-reference-v1`, input and result hashes, and read-only reproducibility. The saved M5 investigation observations complement the immutable automatic result. See [candidate scoring, case classification and review](INVESTIGATIONS.md).

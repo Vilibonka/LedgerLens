@@ -34,6 +34,8 @@ Confirmation takes an organization transaction lock, rechecks the user's role, l
 
 A file hash identifies the exact uploaded bytes within organization and source. An identical file reuses its existing batch. A different file can contain identical records and creates its own evidence batch with only the new records, if any. Invoice identity uses organization UUID and the scoped source, issuer, and reference. Bank identity uses organization, registered account, and transaction ID. The comparator uses normalized supported fields. Monetary notation, XML prefix changes, or line ordering alone do not create a conflict. Different supported values under the same identity are conflicts. Equal dates, values, descriptions, and references are valid for distinct transaction identifiers.
 
+M5 retains the first relevant rejected identity conflict per accepted financial record as scoped evidence. The record carries the upload digest, row, reported amount and observation time. The rejected payload is not an accepted source document and does not produce an import batch or balances. Conflicts within an upload without any accepted source identity remain in the import report. A new persisted conflict and its audit event advance the financial revision because automatic eligibility may change. See [investigation classification](INVESTIGATIONS.md#discrepancies-and-recurrence).
+
 ## Synthetic fixtures
 
 Generate deterministic demo files with Python from the repository root.

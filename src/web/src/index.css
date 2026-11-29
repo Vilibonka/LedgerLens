@@ -354,3 +354,45 @@ input:focus-visible, select:focus-visible, button:focus-visible {
 .recon-evidence p, .recon-evidence ul { margin-top: 0.45rem; overflow-wrap: anywhere; }
 .recon-evidence ul { padding-inline-start: 1.1rem; list-style: disc; }
 .reconciliation .digest { max-width: none; }
+
+.investigations > .panel, .investigation-detail > .panel { margin-top: 1rem; }
+.investigation-panel { padding: 1.2rem; display: grid; gap: 0.75rem; }
+.investigation-panel h2, .investigation-panel h3, .investigation-detail h3, .evidence-list h4 { font-weight: 650; }
+.investigation-panel .financial-filters { margin-top: 0; }
+.investigation-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.evidence-list ul { padding-inline-start: 1.2rem; list-style: disc; }
+.decision-list { display: grid; gap: 0.65rem; overflow-wrap: anywhere; }
+.decision-list > li { border-bottom: 1px solid var(--line); padding: 0.5rem 0; }
+.allocation-line { display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem; min-width: 0; }
+.allocation-line label { display: grid; min-width: 0; }
+.review-dialog {
+  position: fixed;
+  margin: auto;
+  width: min(32rem, calc(100% - 2rem));
+  max-height: min(39rem, calc(100% - 2rem));
+  overflow: auto;
+  color: var(--ink);
+}
+.review-dialog::backdrop { background: rgb(10 25 33 / 68%); }
+.review-dialog textarea {
+  width: 100%;
+  padding: 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  background: var(--page);
+  color: var(--ink);
+}
+.review-dialog textarea:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.investigation-link[data-slot="button"] {
+  display: inline;
+  height: auto;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  color: var(--teal);
+  background: transparent;
+  text-align: left;
+  text-decoration: underline;
+}
+.allocation-review { margin: 0.75rem 1rem; }
+.allocation-review > summary { color: var(--teal); cursor: pointer; font-weight: 600; }

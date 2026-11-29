@@ -12,7 +12,7 @@ public static class ReconciliationEvidence
         Converters = { new JsonStringEnumConverter() }
     };
 
-    public static readonly string ConfigurationFingerprint = Digest(Serialize(new
+    public static readonly string LegacyConfigurationFingerprint = Digest(Serialize(new
     {
         invoiceSource = ExactReferenceEngine.InvoiceSource,
         currency = TryMoney.Currency,
@@ -24,6 +24,13 @@ public static class ReconciliationEvidence
         rejectExcess = true,
         recordLimit = ExactReferenceEngine.RecordLimit,
         evidenceLimit = ExactReferenceEngine.EvidenceLimit
+    }));
+
+    public static readonly string ConfigurationFingerprint = Digest(Serialize(new
+    {
+        previous = LegacyConfigurationFingerprint,
+        reservePreviouslyAllocatedFundsForReview = true,
+        requireReviewForRejectedIdentityConflicts = true
     }));
 
     public static string Serialize<T>(T value) => JsonSerializer.Serialize(value, Options);

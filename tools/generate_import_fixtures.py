@@ -146,14 +146,42 @@ def generate_reconciliation(seed):
     return files
 
 
+def generate_investigation(seed):
+    references = {
+        "automatic": "INV2026000000001", "partial": "INV2026000000002",
+        "split-first": "INV2026000000003", "split-second": "INV2026000000003",
+        "installments": "INV2026000000004",
+    }
+    files = {}
+    for name, amount in [
+        ("automatic", 10_000), ("partial", 8_000), ("split-first", 6_000), ("split-second", 4_000), ("installments", 7_000),
+    ]:
+        identity = uuid.uuid5(uuid.NAMESPACE_URL, f"ledgerlens.synthetic/investigation/{seed}/{name}")
+        xml = invoice(references[name], identity, amount)
+        if name == "split-second":
+            xml = xml.replace("0000000000</cbc:ID>", "0000000002</cbc:ID>", 1)
+        files[f"investigation-{name}.xml"] = xml.encode()
+
+    rows = [
+        ("automatic", 10_000, "automatic"), ("partial", 5_000, "partial"), ("combined", 10_000, "split-first"),
+        ("installment-alpha", 3_000, None), ("installment-beta", 4_000, None),
+    ]
+    files["investigation-bank.csv"] = bank_csv([
+        [ACCOUNT, key, "2026-11-04", turkish_amount(amount), "TRY", references.get(reference, ""),
+         "VKN:0000000001", "Synthetic MVP payment"]
+        for key, amount, reference in rows
+    ], bom=True)
+    return files
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--suite", choices=["ingestion", "reconciliation"], default="ingestion")
+    parser.add_argument("--suite", choices=["ingestion", "reconciliation", "investigation"], default="ingestion")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", type=Path, required=True)
     arguments = parser.parse_args()
     arguments.output.mkdir(parents=True, exist_ok=True)
-    generator = generate if arguments.suite == "ingestion" else generate_reconciliation
+    generator = {"ingestion": generate, "reconciliation": generate_reconciliation, "investigation": generate_investigation}[arguments.suite]
     files = generator(arguments.seed)
     if any((arguments.output / name).exists() for name in files):
         parser.error("Choose an output directory without existing fixture files.")

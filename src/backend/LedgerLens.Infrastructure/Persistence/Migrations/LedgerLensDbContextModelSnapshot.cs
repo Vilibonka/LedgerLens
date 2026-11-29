@@ -545,6 +545,214 @@ namespace LedgerLens.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.AllocationReversal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AllocationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("BankAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ReviewDecisionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId", "BankAccountId", "AllocationId");
+
+                    b.HasIndex("OrganizationId", "BankAccountId", "ReviewDecisionId")
+                        .IsUnique();
+
+                    b.ToTable("AllocationReversals", null, t =>
+                        {
+                            t.HasTrigger("00_AllocationReversal_Balance");
+
+                            t.HasCheckConstraint("CK_AllocationReversal_Minor", " \"AmountMinor\" > 0 ");
+                        });
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.InvestigationCase", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BankAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ConditionKey")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<bool>("HasCandidates")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid>("LatestRunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ObservedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("OpenedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId", "LatestRunId", "BankAccountId");
+
+                    b.HasIndex("OrganizationId", "ObservedAt", "Id")
+                        .IsDescending(false, true, false);
+
+                    b.HasIndex("OrganizationId", "BankAccountId", "Kind", "ConditionKey")
+                        .IsUnique();
+
+                    b.ToTable("InvestigationCases", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_InvestigationCase_State", " \"Version\" >= 0 AND \"Status\" IN ('Open', 'EvidenceRequested', 'Resolved') AND \"ObservedAt\" >= \"OpenedAt\" ");
+                        });
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.InvestigationDecision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AfterStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("BankAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BeforeStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("CaseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("CaseVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Details")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<long>("FinancialRevision")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("IntentFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("OrganizationId", "RequestId")
+                        .IsUnique();
+
+                    b.HasIndex("OrganizationId", "BankAccountId", "CaseId", "CaseVersion")
+                        .IsUnique();
+
+                    b.HasIndex("OrganizationId", "BankAccountId", "CaseId", "RunId")
+                        .HasDatabaseName("IX_InvestigationDecisions_OrganizationId_BankAccountId_CaseId~1");
+
+                    b.ToTable("InvestigationDecisions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_InvestigationDecision_Version", " \"CaseVersion\" > 0 AND \"FinancialRevision\" >= 0 AND length(btrim(\"Reason\")) > 0 ");
+                        });
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.InvestigationObservation", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BankAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CaseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AlgorithmVersion")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Evidence")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("ObservedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("OrganizationId", "BankAccountId", "CaseId", "RunId");
+
+                    b.HasIndex("OrganizationId", "RunId", "BankAccountId");
+
+                    b.ToTable("InvestigationObservations");
+                });
+
             modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.InvoiceBalance", b =>
                 {
                     b.Property<Guid>("OrganizationId")
@@ -587,7 +795,7 @@ namespace LedgerLens.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.ReconciliationAllocation", b =>
+            modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.PaymentBalance", b =>
                 {
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uuid");
@@ -595,10 +803,40 @@ namespace LedgerLens.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("BankTransactionId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid>("BankAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Currency")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<long>("OriginalMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("RemainingMinor")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("OrganizationId", "BankTransactionId", "BankAccountId", "Currency");
+
+                    b.ToTable("PaymentBalances", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PaymentBalance_Minor", " \"Currency\" = 'TRY' AND \"OriginalMinor\" > 0 AND \"RemainingMinor\" BETWEEN 0 AND \"OriginalMinor\" ");
+                        });
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.ReconciliationAllocation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
                     b.Property<long>("AmountMinor")
                         .HasColumnType("bigint");
 
                     b.Property<Guid>("BankAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BankTransactionId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Currency")
@@ -615,20 +853,32 @@ namespace LedgerLens.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("InvoiceId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ReviewDecisionId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("RunId")
                         .HasColumnType("uuid");
 
-                    b.HasKey("OrganizationId", "BankTransactionId");
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId", "BankTransactionId")
+                        .IsUnique()
+                        .HasFilter(" \"ReviewDecisionId\" IS NULL ");
 
                     b.HasIndex("OrganizationId", "InvoiceId", "Currency");
 
                     b.HasIndex("OrganizationId", "RunId", "BankAccountId");
 
+                    b.HasIndex("OrganizationId", "BankAccountId", "RunId", "ReviewDecisionId");
+
                     b.HasIndex("OrganizationId", "BankTransactionId", "BankAccountId", "Currency");
 
                     b.ToTable("ReconciliationAllocations", null, t =>
                         {
-                            t.HasTrigger("TR_ReconciliationAllocation_Balance");
+                            t.HasTrigger("00_ReconciliationAllocation_Balance");
 
                             t.HasCheckConstraint("CK_ReconciliationAllocation_Minor", " \"Currency\" = 'TRY' AND \"AmountMinor\" > 0 AND \"InvoiceBefore\" > 0 AND \"InvoiceAfter\" >= 0\n AND \"InvoiceBefore\" - \"AmountMinor\" = \"InvoiceAfter\"");
                         });
@@ -736,6 +986,61 @@ namespace LedgerLens.Infrastructure.Persistence.Migrations
                     b.HasKey("RunId");
 
                     b.ToTable("ReconciliationRunEvidence");
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.RejectedImportEvidence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BankAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BankTransactionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("ClaimedMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<Guid?>("InvoiceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Row")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("UploadSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId", "BankTransactionId")
+                        .IsUnique();
+
+                    b.HasIndex("OrganizationId", "InvoiceId")
+                        .IsUnique();
+
+                    b.HasIndex("OrganizationId", "InvoiceId", "Currency");
+
+                    b.HasIndex("OrganizationId", "BankTransactionId", "BankAccountId", "Currency");
+
+                    b.ToTable("RejectedImportEvidence", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RejectedImportEvidence_Scope", " \"Currency\" = 'TRY' AND \"Row\" > 0 AND ((\"InvoiceId\" IS NOT NULL AND \"BankTransactionId\" IS NULL AND \"BankAccountId\" IS NULL)\n    OR (\"InvoiceId\" IS NULL AND \"BankTransactionId\" IS NOT NULL AND \"BankAccountId\" IS NOT NULL))");
+                        });
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
@@ -915,6 +1220,65 @@ namespace LedgerLens.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.AllocationReversal", b =>
+                {
+                    b.HasOne("LedgerLens.Infrastructure.Reconciliation.ReconciliationAllocation", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "BankAccountId", "AllocationId")
+                        .HasPrincipalKey("OrganizationId", "BankAccountId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LedgerLens.Infrastructure.Reconciliation.InvestigationDecision", null)
+                        .WithOne()
+                        .HasForeignKey("LedgerLens.Infrastructure.Reconciliation.AllocationReversal", "OrganizationId", "BankAccountId", "ReviewDecisionId")
+                        .HasPrincipalKey("LedgerLens.Infrastructure.Reconciliation.InvestigationDecision", "OrganizationId", "BankAccountId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.InvestigationCase", b =>
+                {
+                    b.HasOne("LedgerLens.Infrastructure.Reconciliation.ReconciliationRun", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "LatestRunId", "BankAccountId")
+                        .HasPrincipalKey("OrganizationId", "Id", "BankAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.InvestigationDecision", b =>
+                {
+                    b.HasOne("LedgerLens.Infrastructure.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LedgerLens.Infrastructure.Reconciliation.InvestigationObservation", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "BankAccountId", "CaseId", "RunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.InvestigationObservation", b =>
+                {
+                    b.HasOne("LedgerLens.Infrastructure.Reconciliation.InvestigationCase", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "BankAccountId", "CaseId")
+                        .HasPrincipalKey("OrganizationId", "BankAccountId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LedgerLens.Infrastructure.Reconciliation.ReconciliationRun", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "RunId", "BankAccountId")
+                        .HasPrincipalKey("OrganizationId", "Id", "BankAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.InvoiceBalance", b =>
                 {
                     b.HasOne("LedgerLens.Domain.Invoice", null)
@@ -934,6 +1298,16 @@ namespace LedgerLens.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.PaymentBalance", b =>
+                {
+                    b.HasOne("LedgerLens.Domain.BankTransaction", null)
+                        .WithOne()
+                        .HasForeignKey("LedgerLens.Infrastructure.Reconciliation.PaymentBalance", "OrganizationId", "BankTransactionId", "BankAccountId", "Currency")
+                        .HasPrincipalKey("LedgerLens.Domain.BankTransaction", "OrganizationId", "Id", "BankAccountId", "Currency")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.ReconciliationAllocation", b =>
                 {
                     b.HasOne("LedgerLens.Domain.Invoice", null)
@@ -949,6 +1323,12 @@ namespace LedgerLens.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("OrganizationId", "Id", "BankAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("LedgerLens.Infrastructure.Reconciliation.InvestigationDecision", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "BankAccountId", "RunId", "ReviewDecisionId")
+                        .HasPrincipalKey("OrganizationId", "BankAccountId", "RunId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("LedgerLens.Domain.BankTransaction", null)
                         .WithMany()
@@ -981,6 +1361,21 @@ namespace LedgerLens.Infrastructure.Persistence.Migrations
                         .HasForeignKey("LedgerLens.Infrastructure.Reconciliation.ReconciliationRunEvidence", "RunId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.RejectedImportEvidence", b =>
+                {
+                    b.HasOne("LedgerLens.Domain.Invoice", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "InvoiceId", "Currency")
+                        .HasPrincipalKey("OrganizationId", "Id", "Currency")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("LedgerLens.Domain.BankTransaction", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "BankTransactionId", "BankAccountId", "Currency")
+                        .HasPrincipalKey("OrganizationId", "Id", "BankAccountId", "Currency")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>

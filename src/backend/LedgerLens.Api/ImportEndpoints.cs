@@ -77,7 +77,7 @@ internal static class ImportEndpoints
         var parsed = ImportFormats.Parse(selectedFormat.Value, content, ct);
         var analysis = await analyzer.AnalyzeAsync(parsed, organizationId, source, digest, ct);
         var report = analysis.Report(digest);
-        if (!report.CanConfirm)
+        if (!report.CanConfirm && analysis.IdentityConflicts.Count == 0)
             return Results.Ok(report);
 
         var actor = Actor(context);
@@ -87,6 +87,13 @@ internal static class ImportEndpoints
             return failure;
 
         var now = clock.GetUtcNow();
+        if (!report.CanConfirm)
+        {
+            await SaveConflictEvidenceAsync(db, organizationId, actor, context.TraceIdentifier, digest, analysis, now, ct);
+            await transaction.CommitAsync(ct);
+            return Results.Ok(report);
+        }
+
         await db.ExpiredPreviews(now).Where(value => value.OrganizationId == organizationId && value.OwnerId == actor)
             .ExecuteDeleteAsync(ct);
         var active = await db.ImportPreviews.CountAsync(value => value.OrganizationId == organizationId
@@ -151,7 +158,11 @@ internal static class ImportEndpoints
         var analysis = await analyzer.AnalyzeAsync(parsed, organizationId, preview.Source, preview.Sha256, ct);
         var report = analysis.Report(preview.Sha256, preview.Id, preview.ExpiresAt);
         if (!report.CanConfirm)
+        {
+            await SaveConflictEvidenceAsync(db, organizationId, actor, context.TraceIdentifier, preview.Sha256, analysis, now, ct);
+            await transaction.CommitAsync(ct);
             return Results.Conflict(report);
+        }
 
         var batchId = analysis.ExistingBatchId ?? PersistBatch(db, preview, analysis, report, now);
         preview.BatchId = batchId;
@@ -178,6 +189,23 @@ internal static class ImportEndpoints
             return Results.Problem(title: "The source data changed during confirmation. Review the preview again.", statusCode: 409);
         }
         return Results.Ok(Receipt(preview, batchId));
+    }
+
+    private static async Task SaveConflictEvidenceAsync(LedgerLensDbContext db, Guid organizationId, Guid actor,
+        string correlationId, string digest, ImportAnalysis analysis, DateTimeOffset now, CancellationToken ct)
+    {
+        if (analysis.IdentityConflicts.Count == 0 || !await RejectedImportEvidence.RecordAsync(db, organizationId,
+            digest, analysis.IdentityConflicts, now, ct))
+            return;
+
+        foreach (var record in db.ChangeTracker.Entries<RejectedImportEvidence>().Where(value => value.State == EntityState.Added).ToArray())
+            db.AuditEvents.Add(new()
+            {
+                OrganizationId = organizationId, ActorId = actor, ResourceId = record.Entity.Id,
+                CorrelationId = correlationId, Action = "import.conflict-observed", OccurredAt = now
+            });
+        await db.SaveChangesAsync(ct);
+        await FinancialRevision.AdvanceAsync(db, organizationId, ct);
     }
 
     private static Guid PersistBatch(LedgerLensDbContext db, ImportPreview preview, ImportAnalysis analysis,

@@ -23,9 +23,11 @@ The [M3 ingestion contract](INGESTION.md) defines the supported source fields, C
 - Add normalized reference, counterparty-supported amount matching, date windows, and reviewed one-to-many and many-to-one allocation. Treat an identical imported record according to its source identity. Flag credible duplicate-payment indications across distinct source transaction IDs for investigation.
 - Show each candidate's strategy, sources, allocated and remaining amounts, scored evidence, alternatives, and applicable rules. Use stable ordering and bound candidate enumeration. Route an ambiguous or limited result to review.
 - Detect missing, underpaid, overpaid, ambiguous, and unmatched transactions and candidate duplicate payments and invoices. Extend detection for incorrect commissions, unexpected fees, refund differences, incorrect rule versions, and unexplained differences. Show expected and actual values, the signed difference, evidence, possible causes, follow-up steps, and review status. Treat a cause as confirmed only when the evidence supports it.
-- Support source inspection, historical rule inspection, notes, accept/reject, evidence requests, resolve/reopen, and report export. Record review decisions and audit events with reason, actor, time, entity, changes, and relevant run/rule versions.
+- Support source inspection, notes, accept/reject, evidence requests and resolve/reopen. Historical rule inspection and report export follow their scheduled milestones. Record review decisions and audit events with reason, actor, time, entity, changes, and relevant run/rule versions.
 
 The [M4 reconciliation contract](MATCHING_ALGORITHMS.md) defines the exact-reference policy, idempotency, snapshot evidence and concurrency semantics.
+
+The [M5 investigation contract](INVESTIGATIONS.md) defines evidence scoring, discrepancy identity, reviewed decisions, allocation reversals, and the snapshot cutoff semantics.
 
 ## Historical calculations and reporting
 

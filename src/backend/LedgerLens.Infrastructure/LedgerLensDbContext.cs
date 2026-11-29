@@ -22,7 +22,13 @@ public sealed class LedgerLensDbContext(DbContextOptions<LedgerLensDbContext> op
     public DbSet<ReconciliationRun> ReconciliationRuns => Set<ReconciliationRun>();
     public DbSet<ReconciliationRunEvidence> ReconciliationRunEvidence => Set<ReconciliationRunEvidence>();
     public DbSet<ReconciliationAllocation> ReconciliationAllocations => Set<ReconciliationAllocation>();
+    public DbSet<PaymentBalance> PaymentBalances => Set<PaymentBalance>();
+    public DbSet<AllocationReversal> AllocationReversals => Set<AllocationReversal>();
+    public DbSet<InvestigationCase> InvestigationCases => Set<InvestigationCase>();
+    public DbSet<InvestigationObservation> InvestigationObservations => Set<InvestigationObservation>();
+    public DbSet<InvestigationDecision> InvestigationDecisions => Set<InvestigationDecision>();
     public DbSet<InvoiceBalance> InvoiceBalances => Set<InvoiceBalance>();
+    public DbSet<RejectedImportEvidence> RejectedImportEvidence => Set<RejectedImportEvidence>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
 
     protected override void OnModelCreating(ModelBuilder model)
@@ -54,5 +60,6 @@ public sealed class LedgerLensDbContext(DbContextOptions<LedgerLensDbContext> op
         FinancialMapping.Configure(model);
         ImportStorage.Configure(model);
         ReconciliationStorage.Configure(model);
+        Reconciliation.RejectedImportEvidence.Configure(model);
     }
 }

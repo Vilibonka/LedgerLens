@@ -14,7 +14,7 @@ using Xunit;
 
 namespace LedgerLens.Api.Tests;
 
-internal sealed class PostgreSqlApplication : WebApplicationFactory<Program>
+internal sealed class PostgreSqlApplication(string? connectionOverride = null) : WebApplicationFactory<Program>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -23,7 +23,7 @@ internal sealed class PostgreSqlApplication : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        var connection = Environment.GetEnvironmentVariable("LEDGERLENS_TEST_CONNECTION");
+        var connection = connectionOverride ?? Environment.GetEnvironmentVariable("LEDGERLENS_TEST_CONNECTION");
         if (string.IsNullOrWhiteSpace(connection))
             throw new InvalidOperationException("Set LEDGERLENS_TEST_CONNECTION to the migrated disposable PostgreSQL database.");
 

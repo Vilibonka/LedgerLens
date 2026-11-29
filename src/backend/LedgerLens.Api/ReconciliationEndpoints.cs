@@ -55,6 +55,7 @@ internal static class ReconciliationEndpoints
 
         ct.ThrowIfCancellationRequested();
         var outcome = ExactReferenceEngine.Run(snapshot);
+        var observations = InvestigationEngine.Observe(snapshot, outcome);
         var postings = outcome.Transactions.Where(value => value.AllocatedMinor > 0).ToArray();
         var snapshotJson = ReconciliationEvidence.Serialize(snapshot);
         var outcomeJson = ReconciliationEvidence.Serialize(outcome);
@@ -106,6 +107,7 @@ internal static class ReconciliationEndpoints
                 CorrelationId = run.CorrelationId, OccurredAt = run.CompletedAt
             });
 
+            await InvestigationQueries.AddObservationsAsync(db, run, observations, ct);
             await db.SaveChangesAsync(ct);
             if (postings.Length > 0)
                 await FinancialRevision.AdvanceAsync(db, organizationId, ct);
@@ -166,8 +168,13 @@ internal static class ReconciliationEndpoints
         var stored = await EvidenceAsync(db, organizationId, runId, ct);
         if (stored is null)
             return Results.NotFound();
-        if (stored.Run.AlgorithmVersion != ExactReferenceEngine.Version
-            || stored.Run.ConfigurationFingerprint != ReconciliationEvidence.ConfigurationFingerprint)
+        var known = stored.Run.AlgorithmVersion switch
+        {
+            ExactReferenceEngine.Version => stored.Run.ConfigurationFingerprint == ReconciliationEvidence.ConfigurationFingerprint,
+            ExactReferenceEngine.LegacyVersion => stored.Run.ConfigurationFingerprint == ReconciliationEvidence.LegacyConfigurationFingerprint,
+            _ => false
+        };
+        if (!known)
             return Results.Problem(title: "This algorithm or configuration is unavailable.", statusCode: 409);
         if (ReconciliationEvidence.Digest(stored.Evidence.Snapshot) != stored.Run.InputFingerprint)
             return Results.Problem(title: "The stored snapshot fingerprint does not match.", statusCode: 409);

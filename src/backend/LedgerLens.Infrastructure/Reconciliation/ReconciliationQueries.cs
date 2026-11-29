@@ -15,7 +15,7 @@ public static class ReconciliationQueries
         select new InvoiceInput(invoice.Id, invoice.OrganizationId, invoice.ImportBatchId, invoice.Source,
             invoice.InvoiceNumber, invoice.SourceUuid, invoice.IssuerKey, invoice.BuyerKey, invoice.IssueDate,
             invoice.Currency, invoice.SourceLocation, invoice.PayableMinor,
-            balance == null ? invoice.PayableMinor : balance.RemainingMinor);
+            balance == null ? invoice.PayableMinor : balance.RemainingMinor) { DueDate = invoice.DueDate };
 
     public static async Task<ReconciliationSnapshot?> CaptureAsync(LedgerLensDbContext db, BankAccount bank,
         DateOnly cutoff, CancellationToken ct)
@@ -27,20 +27,27 @@ public static class ReconciliationQueries
         if (invoices.Length > ExactReferenceEngine.RecordLimit)
             return null;
 
-        var transactions = await db.BankTransactions.AsNoTracking()
-            .Where(value => value.OrganizationId == bank.OrganizationId && value.BankAccountId == bank.Id && value.BookingDate <= cutoff)
-            .OrderBy(value => value.BookingDate).ThenBy(value => value.Id)
-            .Take(ExactReferenceEngine.RecordLimit + 1)
-            .Select(value => new PaymentInput(value.Id, value.OrganizationId, value.BankAccountId, value.ImportBatchId,
-                value.Source, value.ExternalKey, value.Reference, value.CounterpartyKey, value.BookingDate, value.Currency,
-                value.SourceLocation, value.AmountMinor,
-                value.AmountMinor > 0 && !db.ReconciliationAllocations.Any(allocation =>
-                    allocation.OrganizationId == value.OrganizationId && allocation.BankTransactionId == value.Id)
-                    ? value.AmountMinor : 0)).ToArrayAsync(ct);
+        var transactions = await WithPaymentBalances(db, db.BankTransactions.AsNoTracking()
+                .Where(value => value.OrganizationId == bank.OrganizationId && value.BankAccountId == bank.Id
+                    && value.BookingDate <= cutoff)
+                .OrderBy(value => value.BookingDate).ThenBy(value => value.Id).Take(ExactReferenceEngine.RecordLimit + 1))
+            .ToArrayAsync(ct);
 
-        return transactions.Length <= ExactReferenceEngine.RecordLimit
-            ? ExactReferenceEngine.OrdinalSnapshot(new(bank.OrganizationId, bank.Id, bank.Source, cutoff, invoices, transactions))
-            : null;
+        if (transactions.Length > ExactReferenceEngine.RecordLimit)
+            return null;
+
+        var invoiceIds = invoices.Select(value => (Guid?)value.Id).ToArray();
+        var transactionIds = transactions.Select(value => (Guid?)value.Id).ToArray();
+        var conflicts = await db.RejectedImportEvidence.AsNoTracking().Where(value => value.OrganizationId == bank.OrganizationId
+                && ((value.InvoiceId != null && invoiceIds.Contains(value.InvoiceId))
+                    || (value.BankAccountId == bank.Id && transactionIds.Contains(value.BankTransactionId))))
+            .OrderBy(value => value.Id)
+            .Select(value => new ImportConflictInput(value.Id, value.InvoiceId, value.BankTransactionId,
+                value.UploadSha256, value.Row, value.ClaimedMinor, value.RecordedAt)).ToArrayAsync(ct);
+        return ExactReferenceEngine.OrdinalSnapshot(new(bank.OrganizationId, bank.Id, bank.Source, cutoff, invoices, transactions)
+        {
+            ImportConflicts = conflicts.Length == 0 ? null : conflicts
+        });
     }
 
     public static async Task<bool> BalancesStillAvailableAsync(LedgerLensDbContext db, ReconciliationOutcome outcome,
@@ -59,12 +66,23 @@ public static class ReconciliationQueries
 
         var wanted = postings.ToDictionary(value => value.TransactionId, value => value.AvailableBefore);
         var ids = wanted.Keys.ToArray();
-        var current = await db.BankTransactions.AsNoTracking()
-            .Where(value => value.OrganizationId == outcome.OrganizationId && value.BankAccountId == outcome.BankAccountId
-                && value.Currency == TryMoney.Currency && value.AmountMinor > 0 && ids.Contains(value.Id)
-                && !db.ReconciliationAllocations.Any(allocation =>
-                    allocation.OrganizationId == value.OrganizationId && allocation.BankTransactionId == value.Id))
-            .Select(value => new { value.Id, value.AmountMinor }).ToArrayAsync(ct);
-        return current.Length == wanted.Count && current.All(value => wanted[value.Id] == value.AmountMinor);
+        var current = await WithPaymentBalances(db, db.BankTransactions.AsNoTracking()
+                .Where(value => value.OrganizationId == outcome.OrganizationId && value.BankAccountId == outcome.BankAccountId
+                    && value.Currency == TryMoney.Currency && value.AmountMinor > 0 && ids.Contains(value.Id)))
+            .ToArrayAsync(ct);
+        return current.Length == wanted.Count && current.All(value => !value.HasAllocationHistory
+            && wanted[value.Id] == value.AvailableMinor);
     }
+
+    public static IQueryable<PaymentInput> WithPaymentBalances(LedgerLensDbContext db, IQueryable<BankTransaction> transactions) =>
+        from payment in transactions
+        join balance in db.PaymentBalances.AsNoTracking()
+            on new { payment.OrganizationId, BankTransactionId = payment.Id, payment.BankAccountId, payment.Currency }
+            equals new { balance.OrganizationId, balance.BankTransactionId, balance.BankAccountId, balance.Currency } into balances
+        from balance in balances.DefaultIfEmpty()
+        select new PaymentInput(payment.Id, payment.OrganizationId, payment.BankAccountId, payment.ImportBatchId,
+            payment.Source, payment.ExternalKey, payment.Reference, payment.CounterpartyKey, payment.BookingDate,
+            payment.Currency, payment.SourceLocation, payment.AmountMinor,
+            balance == null ? (payment.AmountMinor > 0 ? payment.AmountMinor : 0) : balance.RemainingMinor)
+            { HasAllocationHistory = balance != null };
 }

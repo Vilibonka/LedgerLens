@@ -39,6 +39,8 @@ public sealed class ReconciliationRunEvidence
 
 public sealed class ReconciliationAllocation
 {
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public Guid? ReviewDecisionId { get; init; }
     public required Guid OrganizationId { get; init; }
     public required Guid BankTransactionId { get; init; }
     public required Guid BankAccountId { get; init; }
@@ -57,6 +59,26 @@ public sealed class InvoiceBalance
     public string Currency { get; init; } = TryMoney.Currency;
     public required long OriginalMinor { get; init; }
     public required long RemainingMinor { get; init; }
+}
+
+public sealed class PaymentBalance
+{
+    public required Guid OrganizationId { get; init; }
+    public required Guid BankTransactionId { get; init; }
+    public required Guid BankAccountId { get; init; }
+    public string Currency { get; init; } = TryMoney.Currency;
+    public required long OriginalMinor { get; init; }
+    public required long RemainingMinor { get; init; }
+}
+
+public sealed class AllocationReversal
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public required Guid OrganizationId { get; init; }
+    public required Guid BankAccountId { get; init; }
+    public required Guid AllocationId { get; init; }
+    public required Guid ReviewDecisionId { get; init; }
+    public required long AmountMinor { get; init; }
 }
 
 internal static class ReconciliationStorage
@@ -119,14 +141,21 @@ internal static class ReconciliationStorage
         {
             entity.ToTable("ReconciliationAllocations", table =>
             {
-                table.HasTrigger("TR_ReconciliationAllocation_Balance");
+                table.HasTrigger("00_ReconciliationAllocation_Balance");
                 table.HasCheckConstraint("CK_ReconciliationAllocation_Minor",
                     """
                      "Currency" = 'TRY' AND "AmountMinor" > 0 AND "InvoiceBefore" > 0 AND "InvoiceAfter" >= 0
                      AND "InvoiceBefore" - "AmountMinor" = "InvoiceAfter"
                     """);
             });
-            entity.HasKey(value => new { value.OrganizationId, value.BankTransactionId });
+            entity.HasKey(value => value.Id);
+            entity.HasAlternateKey(value => new { value.OrganizationId, value.BankAccountId, value.Id });
+            entity.HasIndex(value => new { value.OrganizationId, value.BankTransactionId }).IsUnique()
+                .HasFilter(""" "ReviewDecisionId" IS NULL """);
+            entity.HasOne<InvestigationDecision>().WithMany()
+                .HasForeignKey(value => new { value.OrganizationId, value.BankAccountId, value.RunId, value.ReviewDecisionId })
+                .HasPrincipalKey(value => new { value.OrganizationId, value.BankAccountId, value.RunId, value.Id })
+                .OnDelete(DeleteBehavior.Restrict);
             entity.Property(value => value.Currency).HasMaxLength(3);
             entity.HasOne<ReconciliationRun>().WithMany().HasForeignKey(value => new { value.OrganizationId, value.RunId, value.BankAccountId })
                 .HasPrincipalKey(value => new { value.OrganizationId, value.Id, value.BankAccountId }).OnDelete(DeleteBehavior.Restrict);
@@ -136,5 +165,34 @@ internal static class ReconciliationStorage
                 .HasForeignKey(value => new { value.OrganizationId, value.BankTransactionId, value.BankAccountId, value.Currency })
                 .HasPrincipalKey(value => new { value.OrganizationId, value.Id, value.BankAccountId, value.Currency }).OnDelete(DeleteBehavior.Restrict);
         });
+        model.Entity<PaymentBalance>(entity =>
+        {
+            entity.ToTable("PaymentBalances", table => table.HasCheckConstraint("CK_PaymentBalance_Minor",
+                """ "Currency" = 'TRY' AND "OriginalMinor" > 0 AND "RemainingMinor" BETWEEN 0 AND "OriginalMinor" """));
+            entity.HasKey(value => new { value.OrganizationId, value.BankTransactionId, value.BankAccountId, value.Currency });
+            entity.Property(value => value.Currency).HasMaxLength(3);
+            entity.HasOne<BankTransaction>().WithOne().HasForeignKey<PaymentBalance>(value =>
+                    new { value.OrganizationId, value.BankTransactionId, value.BankAccountId, value.Currency })
+                .HasPrincipalKey<BankTransaction>(value => new { value.OrganizationId, value.Id, value.BankAccountId, value.Currency })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        model.Entity<AllocationReversal>(entity =>
+        {
+            entity.ToTable("AllocationReversals", table =>
+            {
+                table.HasTrigger("00_AllocationReversal_Balance");
+                table.HasCheckConstraint("CK_AllocationReversal_Minor", """ "AmountMinor" > 0 """);
+            });
+            entity.HasOne<ReconciliationAllocation>().WithMany().HasForeignKey(value =>
+                    new { value.OrganizationId, value.BankAccountId, value.AllocationId })
+                .HasPrincipalKey(value => new { value.OrganizationId, value.BankAccountId, value.Id }).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<InvestigationDecision>().WithOne().HasForeignKey<AllocationReversal>(value =>
+                    new { value.OrganizationId, value.BankAccountId, value.ReviewDecisionId })
+                .HasPrincipalKey<InvestigationDecision>(value => new { value.OrganizationId, value.BankAccountId, value.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        InvestigationStorage.Configure(model);
     }
 }

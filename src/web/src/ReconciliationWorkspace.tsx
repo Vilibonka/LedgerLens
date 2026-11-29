@@ -59,6 +59,8 @@ const reasons: Record<string, string> = {
   SuspectedRepeat: "Distinct transactions share repeat-payment evidence",
   InvoiceAlreadyPaid: "The invoice has no outstanding balance",
   ExcessPayment: "Payment exceeds the invoice balance",
+  PreviousAllocation: "Remaining funds from a previously allocated payment require review",
+  ImportConflict: "A rejected source upload conflicts with the accepted record",
 }
 
 const rowsPerPage = 25
@@ -84,7 +86,9 @@ function message(error: unknown) {
   return "Reconciliation is unavailable. Try again."
 }
 
-export default function ReconciliationWorkspace({ organizationId, canStart }: { organizationId: string; canStart: boolean }) {
+export default function ReconciliationWorkspace({ organizationId, canStart, openInvestigation }: {
+  organizationId: string; canStart: boolean; openInvestigation: (caseId: string) => void
+}) {
   const scope = `/organizations/${organizationId}`
   const endpoint = scope + "/reconciliation/runs"
   const [accounts, setAccounts] = useState<Account[] | null>(null)
@@ -251,12 +255,15 @@ export default function ReconciliationWorkspace({ organizationId, canStart }: { 
           <div><h2 id="run-details">Run details</h2><p className="field-note">{details.run.algorithmVersion} · revision {details.run.financialRevision} · cutoff {details.run.cutoff}</p></div>
           <Button onClick={() => void reproduce()} disabled={busy}>Verify saved result</Button>
         </div>
+        <p className="preview-note">The cutoff filters source dates. Starting balances reflect allocations at capture time.</p>
         <p className="preview-note digest">SHA-256 {details.run.resultFingerprint}</p>
         {replay && <p className="preview-note" role="status">{replay}</p>}
         <div className="table-pager" aria-label="Result view">
           <Button aria-pressed={view === "payments"} onClick={() => { setView("payments"); setResultPage(0) }}>Payments</Button>
           <Button aria-pressed={view === "invoices"} onClick={() => { setView("invoices"); setResultPage(0) }}>Invoice balances</Button>
         </div>
+        {canStart && details.run.allocations > 0 &&
+          <OpenAllocationReview key={details.run.id} endpoint={`${endpoint}/${details.run.id}/automatic-allocations`} open={openInvestigation} />}
         {quantity === 0 && <p className="preview-note">No records in this snapshot.</p>}
         {quantity > 0 && <div className="table-scroll">
           {view === "payments"
@@ -312,4 +319,78 @@ export default function ReconciliationWorkspace({ organizationId, canStart }: { 
       </section>}
     </main>
   )
+}
+
+interface AutomaticAllocation { id: string; invoiceNumber: string; issuerKey: string; externalKey: string; amountMinor: string }
+
+function OpenAllocationReview({ endpoint, open }: { endpoint: string; open: (id: string) => void }) {
+  const [allocations, setAllocations] = useState<AutomaticAllocation[]>()
+  const [selected, setSelected] = useState("")
+  const [reason, setReason] = useState("")
+  const [offset, setOffset] = useState(0)
+  const [pending, setPending] = useState<{ allocation: string; reason: string; requestId: string }>()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+
+  async function load(position: number) {
+    setBusy(true)
+    setError("")
+    try {
+      setAllocations(await api<AutomaticAllocation[]>(`${endpoint}?offset=${position}&limit=26`))
+      setOffset(position)
+      setSelected("")
+      setPending(undefined)
+    } catch (failure) {
+      setError(message(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function request(event: FormEvent) {
+    event.preventDefault()
+    if (!selected || !reason.trim() || busy) return
+    const intent = pending ?? { allocation: selected, reason: reason.trim(), requestId: crypto.randomUUID() }
+    setPending(intent)
+    setBusy(true)
+    setError("")
+    try {
+      const { token } = await api<{ token: string }>("/auth/csrf")
+      const response = await api<{ caseId: string }>(`${endpoint}/${intent.allocation}/review`, {
+        method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": token },
+        body: JSON.stringify({ requestId: intent.requestId, reason: intent.reason }),
+      })
+      open(response.caseId)
+    } catch (failure) {
+      setError(message(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <details className="allocation-review" onToggle={(event) => {
+    if (event.currentTarget.open && !allocations && !busy && !error) void load(0)
+  }}>
+    <summary>Request review of an automatic allocation</summary>
+    {!allocations && busy && <p role="status">Loading automatic allocations…</p>}
+    {error && <p role="alert">{error}</p>}
+    {!allocations && error && <Button disabled={busy} onClick={() => void load(0)}>Retry loading allocations</Button>}
+    {allocations && <form className="import-form" onSubmit={(event) => void request(event)}>
+      <label>Automatic allocation <select required value={selected} disabled={busy} onChange={(event) => {
+        setSelected(event.target.value); setPending(undefined)
+      }}>
+        <option value="">Select a posting</option>
+        {allocations.slice(0, 25).map((value) => <option key={value.id} value={value.id}>
+          {value.externalKey} · {value.invoiceNumber} · {value.issuerKey} · {formatTry(value.amountMinor)}
+        </option>)}
+      </select></label>
+      <div className="investigation-actions">
+        <Button type="button" disabled={offset === 0 || busy} onClick={() => void load(offset - 25)}>Previous allocations</Button>
+        <Button type="button" disabled={allocations.length <= 25 || busy} onClick={() => void load(offset + 25)}>Next allocations</Button>
+      </div>
+      <label>Review reason <input required maxLength={1000} value={reason} disabled={busy}
+        onChange={(event) => { setReason(event.target.value); setPending(undefined) }} /></label>
+      <Button type="submit" disabled={!selected || !reason.trim() || busy}>Open allocation review</Button>
+    </form>}
+  </details>
 }

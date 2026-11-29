@@ -4,9 +4,24 @@ Verified on 2026-11-29.
 
 ## Milestones
 
-- **M0–M3** are approved. The latest preceding checkpoint is `28df29b`. The authentication, ingestion, tenant isolation, source retention and readiness paths remain covered by regression and browser checks.
-- **M4** is implemented and verified locally. Finance Analysts can reconcile one selected bank account through a business cutoff. Exact-reference results contain balances, allocations and unresolved evidence. Financial readers can inspect and reproduce saved runs. See the [matching contract](MATCHING_ALGORITHMS.md) for policy, API, transaction boundaries and limits.
-- **M5** is the next approval gate for discrepancy investigation and reviewed financial decisions.
+- **M0–M4** are approved. M4 is recorded at `ee53026`. Authentication, ingestion, tenant isolation, source retention, deterministic reconciliation and database readiness remain covered by regression tests.
+- **M5** is implemented and verified locally. Finance Analysts prepare investigations, Reviewers post and reverse reasoned allocations, and Auditors inspect sources and decision history. See [matching review and financial investigations](INVESTIGATIONS.md).
+- **M6** can build on the locally verified M5 baseline after separate approval. It covers historical reconstruction and marketplace rules.
+
+## M5 verification
+
+| Check | Result |
+|---|---|
+| .NET Release test suites | 79 passed, 0 failed, 0 skipped. The aggregate includes all 32 real PostgreSQL tests. Filtered runs passed 47 unit/API tests and 32 PostgreSQL integration tests separately. M5 adds 8 unit cases and 11 PostgreSQL cases to the M4 baseline. |
+| PostgreSQL concurrency and authorization | Independent connections verified manual/manual, automatic/manual, competing approvals, and allocation/reversal with version conflict responses and final database assertions. Tests covered role changes after evaluation began, self-review, tenant scope, CSRF, request fields and amount validation, posting caps, idempotent retries and deferred audit rollback. |
+| Migration | Clean Compose applied all migrations through `20261129194911_ReviewedReconciliationM5`. The PostgreSQL migration test seeded two M4 postings and reproduced their legacy SHA-256 result after upgrading. A separate Compose upgrade from the previous M4 application image preserved 3 runs, 3 canonical evidence records, 6 allocations, 4 invoice balances and 3 run audit events. It backfilled 6 payment balances. |
+| Compose and regression fixtures | Compose configuration and clean startup passed on PostgreSQL 18.7. Executing `SELECT 1` succeeded. Readiness returned 503 during shutdown while liveness remained 200. Readiness returned to 200 after restart. All 17 import fixtures and the M4 comparison of 15 payment decisions and 10 invoice balances passed. |
+| Automated browser verification | Three Chromium journeys passed against the running Compose application and PostgreSQL. M3 verified import and provenance. M4 verified the saved run, partial payments and replay. M5 verified Analyst imports, automatic and partial matches, candidate evidence, both split directions, a partial reversal, an idempotent retry, and Auditor source download, decision history and denied write. No manual browser session was included. |
+| Build and static checks | Locked .NET restore, Release build, EF pending-model check, `npm ci`, lint, TypeScript check, Vite production build and `actionlint` passed. NuGet and npm reported no known vulnerable dependencies. Gitleaks found no leaks in the worktree scan or repository history. |
+
+M5 supports reviewed one-to-many and many-to-one allocations with protected bank and invoice balances. A reversal appends a compensating entry and restores up to the unreversed amount on both sides. The business cutoff filters source dates. Opening balances reflect the state at snapshot capture, so historical reproduction verifies the saved result using those captured balances. See the [allocation and snapshot contract](INVESTIGATIONS.md#atomicity-and-migration).
+
+The local rootless Docker bridge could not reach NuGet. Clean image verification used the checked-in Dockerfile with a temporary Compose override setting `services.app.build.network` to `host` and `services.app.build.entitlements` to `[network.host]`. Runtime services retained the loopback Compose bindings. Local startup retained the existing Data Protection key storage and Npgsql Kerberos warnings. Hosted CI and deployment were outside local verification.
 
 ## M4 verification
 

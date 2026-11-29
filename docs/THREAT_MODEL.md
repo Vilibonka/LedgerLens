@@ -31,6 +31,12 @@ The test and demonstration boundary is an authorized local LedgerLens instance u
 - Reconciliation uses exact snapshot and balance evidence. Stale inputs are rejected, and PostgreSQL constraints prevent out-of-scope or repeated postings. A protected balance trigger enforces the aggregate cap.
 - Run history, evidence and allocations are append-only to the runtime. The read-only reproduction endpoint recomputes from saved evidence. Audit rows identify the actor, organization, correlation and saved run. See [matching algorithms](MATCHING_ALGORITHMS.md).
 
+## M5 investigation controls
+
+- The case, evidence and original-file routes enforce organization membership and financial read roles. Decision routes recheck live roles under the organization lock, reject self-review and require CSRF and an explicit reason. Server request models reject unknown properties, changed observations and out-of-scope sources.
+- The runtime role can append observations, decisions, allocation and reversal entries. It can update only the case projection columns. Protected balance triggers verify bank credit, source links and both aggregate caps, and reverse no more than the original allocation. A posted, reversed or contested payment remains subject to reviewed eligibility.
+- Observations, decisions and the original automatic results remain available for audit. Pending locks and stale decisions return a conflict. A deferred persistence failure rolls back the ledger, balances, audit and revision. [Investigation workflow](INVESTIGATIONS.md)
+
 ## Evidence and milestones
 
 M1 starts dependency auditing and secret scanning, uses loopback bindings, and tests limited health responses. M2 through M8 add security regression tests as each trust boundary is implemented. M9 includes OWASP ZAP baseline and authenticated DAST, controlled manual penetration testing, project-specific Semgrep rules where they add coverage, manual secure code review, and SCA/SBOM. Use the authorized local application with synthetic roles and records.

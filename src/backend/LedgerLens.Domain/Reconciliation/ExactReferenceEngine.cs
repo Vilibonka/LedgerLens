@@ -2,7 +2,8 @@ namespace LedgerLens.Domain.Reconciliation;
 
 public static class ExactReferenceEngine
 {
-    public const string Version = "exact-reference-v1";
+    public const string Version = "exact-reference-v2";
+    public const string LegacyVersion = "exact-reference-v1";
     public const string InvoiceSource = "ubl-tr";
     public const int RecordLimit = 2_000;
     public const int EvidenceLimit = 8;
@@ -12,7 +13,8 @@ public static class ExactReferenceEngine
         Invoices = snapshot.Invoices.OrderBy(value => value.IssueDate).ThenBy(value => value.Reference, StringComparer.Ordinal)
             .ThenBy(value => value.IssuerKey, StringComparer.Ordinal).ThenBy(value => value.SourceUuid).ThenBy(value => value.Id).ToArray(),
         Transactions = snapshot.Transactions.OrderBy(value => value.BookingDate).ThenBy(value => value.ExternalKey, StringComparer.Ordinal)
-            .ThenBy(value => value.Id).ToArray()
+            .ThenBy(value => value.Id).ToArray(),
+        ImportConflicts = snapshot.ImportConflicts?.OrderBy(value => value.Id).ToArray()
     };
 
     public static ReconciliationOutcome Run(ReconciliationSnapshot snapshot)
@@ -25,7 +27,10 @@ public static class ExactReferenceEngine
         var repeats = ordered.Transactions.Where(value => value.AmountMinor > 0 && !string.IsNullOrWhiteSpace(value.Reference))
             .GroupBy(RepeatKey).Where(group => group.Skip(1).Any()).Select(group => group.Key).ToHashSet();
 
-        var decisions = ordered.Transactions.Select(payment => Match(payment, byReference, remaining, repeats)).ToArray();
+        var invoiceConflicts = ordered.ImportConflicts?.Select(value => value.InvoiceId).OfType<Guid>().ToHashSet() ?? [];
+        var paymentConflicts = ordered.ImportConflicts?.Select(value => value.TransactionId).OfType<Guid>().ToHashSet() ?? [];
+        var decisions = ordered.Transactions.Select(payment => Match(payment, byReference, remaining, repeats,
+            invoiceConflicts, paymentConflicts.Contains(payment.Id))).ToArray();
         var invoices = ordered.Invoices.Select(invoice => new InvoiceResult(invoice.Id, invoice.OutstandingMinor,
             checked(invoice.OutstandingMinor - remaining[invoice.Id]), remaining[invoice.Id])).ToArray();
         VerifyConservation(ordered.Transactions, decisions, invoices);
@@ -33,7 +38,8 @@ public static class ExactReferenceEngine
     }
 
     private static PaymentDecision Match(PaymentInput payment, Dictionary<string, InvoiceInput[]> references,
-        Dictionary<Guid, long> remaining, HashSet<(string?, DateOnly, long, string?)> repeats)
+        Dictionary<Guid, long> remaining, HashSet<(string?, DateOnly, long, string?)> repeats,
+        HashSet<Guid> invoiceConflicts, bool paymentConflict)
     {
         PaymentDecision WithoutMatch(MatchStatus status, MatchReason reason, int count = 0, Guid[]? ids = null,
             InvoiceInput? invoice = null, long? before = null)
@@ -44,6 +50,10 @@ public static class ExactReferenceEngine
             return WithoutMatch(MatchStatus.Excluded, MatchReason.Outgoing);
         if (payment.AvailableMinor == 0)
             return WithoutMatch(MatchStatus.Excluded, MatchReason.AlreadyAllocated);
+        if (paymentConflict)
+            return WithoutMatch(MatchStatus.Unresolved, MatchReason.ImportConflict);
+        if (payment.HasAllocationHistory || payment.AvailableMinor < payment.AmountMinor)
+            return WithoutMatch(MatchStatus.Unresolved, MatchReason.PreviousAllocation);
         if (string.IsNullOrWhiteSpace(payment.Reference))
             return WithoutMatch(MatchStatus.Unmatched, MatchReason.MissingReference);
         if (!references.TryGetValue(payment.Reference, out var candidates))
@@ -59,6 +69,8 @@ public static class ExactReferenceEngine
         var invoice = candidates[0];
         var before = remaining[invoice.Id];
         Guid[] evidence = [invoice.Id];
+        if (invoiceConflicts.Contains(invoice.Id))
+            return WithoutMatch(MatchStatus.Unresolved, MatchReason.ImportConflict, 1, evidence, invoice, before);
         if (invoice.Source != InvoiceSource || string.IsNullOrWhiteSpace(invoice.IssuerKey) || string.IsNullOrWhiteSpace(invoice.BuyerKey))
             return WithoutMatch(MatchStatus.Unresolved, MatchReason.UnsupportedInvoiceContext, 1, evidence, invoice, before);
         if (!string.IsNullOrEmpty(payment.CounterpartyKey) && payment.CounterpartyKey != invoice.BuyerKey)
@@ -119,7 +131,8 @@ public static class ExactReferenceEngine
                 || transaction.OrganizationId != snapshot.OrganizationId || transaction.BankAccountId != snapshot.BankAccountId
                 || transaction.Source != snapshot.BankSource || transaction.Currency != TryMoney.Currency
                 || transaction.BookingDate > snapshot.Cutoff || transaction.AmountMinor == 0 || transaction.AvailableMinor < 0
-                || (transaction.AvailableMinor != 0 && transaction.AvailableMinor != transaction.AmountMinor))
+                || (transaction.AvailableMinor != 0 && (transaction.AvailableMinor > transaction.AmountMinor
+                    || (!transaction.HasAllocationHistory && transaction.AvailableMinor != transaction.AmountMinor))))
                 throw new ArgumentException("Invalid bank transaction scope, currency, date or balance.", nameof(snapshot));
         }
     }

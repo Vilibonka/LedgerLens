@@ -66,6 +66,7 @@ organization.MapAdministration();
 organization.MapFinancialRecords();
 organization.MapImports();
 organization.MapReconciliation();
+organization.MapInvestigations();
 
 app.Run();
 

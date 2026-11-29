@@ -1,6 +1,6 @@
 # LedgerLens
 
-LedgerLens is an open-source financial reconciliation and discrepancy investigation project for synthetic TRY data. The repository provides an organization-scoped sign-in workspace, membership and audit views, and the PostgreSQL financial persistence foundation. See the [current verification record](docs/PROGRESS.md) and the [approved plan](docs/PLAN.md).
+LedgerLens is an open-source financial reconciliation and discrepancy investigation project for synthetic TRY data. The invoice-to-bank MVP supports source imports, deterministic reconciliation, evidence-based investigations, reviewed allocations and reversals, and auditor inspection. See the [current verification record](docs/PROGRESS.md) and the [approved plan](docs/PLAN.md).
 
 ## Run locally
 
@@ -98,6 +98,18 @@ npm --prefix src/web run dev
 
 The API exposes [liveness](http://127.0.0.1:5080/health/live), [readiness](http://127.0.0.1:5080/health/ready), and the [development OpenAPI document](http://127.0.0.1:5080/openapi/v1.json). Readiness performs a PostgreSQL query and returns HTTP 503 when the database cannot be queried.
 
+## Run the investigation MVP
+
+Start a disposable [local Compose stack](#run-locally) and install Node.js 24.22.3. The verified Chromium script provisions fresh Analyst, Reviewer and Auditor identities with deterministic synthetic invoice and bank data. It performs uploads through the app, checks full and partial automatic postings and alternative exact-reference candidates, applies a one-to-many split and two installments, reverses part of an automatic allocation, retries a decision, and verifies auditor provenance and read-only access.
+
+```sh
+npm --prefix src/web ci
+(cd src/web && npx --no-install playwright install chromium --only-shell)
+python3 tests/smoke/investigation.py
+```
+
+To prepare the same files for manual use, run `python3 tools/generate_import_fixtures.py --suite investigation --seed 42 --output /tmp/ledgerlens-investigation`. Register `demo-bank` with account key `synthetic-try`. Use a Finance Analyst account for the imports and choose cutoff `2026-11-30` for the run. Under **Matching review**, open the ambiguous payment and compare the two issuers. As Reviewer, allocate 60.00 TRY and 40.00 TRY to the two issuers. Under **Discrepancies**, use the 70.00 TRY missing-payment case to allocate the 30.00 TRY and 40.00 TRY installments. Sign in as Auditor to read original sources and decision history. Expected values are independently defined in the [golden fixture](tests/fixtures/investigation/expected.json). The workflow and permissions are documented in [investigations](docs/INVESTIGATIONS.md).
+
 ## Verification
 
 ```sh
@@ -118,6 +130,7 @@ set -a
 set +a
 export LEDGERLENS_TEST_CONNECTION="Host=127.0.0.1;Port=${LEDGERLENS_DB_PORT:-5433};Database=ledgerlens;Username=ledgerlens_runtime;Password=${LEDGERLENS_RUNTIME_PASSWORD};Timeout=5"
 export LEDGERLENS_TEST_MIGRATOR_CONNECTION="Host=127.0.0.1;Port=${LEDGERLENS_DB_PORT:-5433};Database=ledgerlens;Username=ledgerlens_migrator;Password=${LEDGERLENS_MIGRATOR_PASSWORD};Timeout=5"
+export LEDGERLENS_TEST_OWNER_CONNECTION="Host=127.0.0.1;Port=${LEDGERLENS_DB_PORT:-5433};Database=postgres;Username=ledgerlens_owner;Password=${POSTGRES_PASSWORD};Timeout=5"
 dotnet test LedgerLens.slnx --configuration Release --no-build --filter "Category=PostgreSQL"
 dotnet tool restore
 dotnet tool run dotnet-ef migrations has-pending-model-changes --no-build --configuration Release \
@@ -134,7 +147,7 @@ python3 tests/smoke/imports.py --browser
 python3 tests/smoke/reconciliation.py --browser
 ```
 
-Run the smoke check and PostgreSQL tests against a disposable local Compose instance. Integration tests create synthetic rows that persist until the test database is retired. The smoke check queries PostgreSQL, verifies the served frontend, briefly stops the database to test the health contract, and restarts it. CI also uses [Gitleaks](https://github.com/gitleaks/gitleaks) to scan Git history and the checked-out files. To scan an uncommitted local worktree, copy only the files intended for Git into a temporary directory.
+Run the smoke check and PostgreSQL tests against a disposable local Compose instance. Integration tests create synthetic rows that persist until the test database is retired. The populated-M4 upgrade test creates and drops its own temporary database using the local Compose owner connection. The smoke check queries PostgreSQL, verifies the served frontend, briefly stops the database to test the health contract, and restarts it. CI also uses [Gitleaks](https://github.com/gitleaks/gitleaks) to scan Git history and the checked-out files. To scan an uncommitted local worktree, copy only the files intended for Git into a temporary directory.
 
 ```sh
 scan_dir=$(mktemp -d)

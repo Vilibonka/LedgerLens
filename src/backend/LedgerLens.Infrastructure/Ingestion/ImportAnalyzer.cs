@@ -1,5 +1,6 @@
 using System.Globalization;
 using LedgerLens.Domain;
+using LedgerLens.Infrastructure.Reconciliation;
 using Microsoft.EntityFrameworkCore;
 
 namespace LedgerLens.Infrastructure.Ingestion;
@@ -14,6 +15,7 @@ public sealed record ImportReceipt(Guid BatchId, int Inserted, int Duplicates, b
 public sealed class ImportAnalysis
 {
     public Guid? ExistingBatchId { get; init; }
+    public List<ImportIdentityConflict> IdentityConflicts { get; } = [];
     public List<ImportRowResult> Rows { get; } = [];
     public InvoiceData? InvoiceToInsert { get; set; }
     public List<(BankRow Row, Guid AccountId)> TransactionsToInsert { get; } = [];
@@ -63,6 +65,8 @@ public sealed class ImportAnalyzer(LedgerLensDbContext database)
             {
                 status = existing.Length == 1 && await InvoiceMatchesAsync(existing[0], invoice, source, ct)
                     ? ImportRowStatus.DuplicateRecord : ImportRowStatus.Conflict;
+                if (status == ImportRowStatus.Conflict)
+                    result.IdentityConflicts.AddRange(existing.Select(value => new ImportIdentityConflict(value.Id, null, null, 1, invoice.Minor)));
             }
         }
 
@@ -128,6 +132,9 @@ public sealed class ImportAnalyzer(LedgerLensDbContext database)
                     ? ImportRowStatus.DuplicateRecord : ImportRowStatus.Conflict;
             else
                 status = ImportRowStatus.Accepted;
+
+            if (status == ImportRowStatus.Conflict && stored.TryGetValue(identity, out var conflicting))
+                result.IdentityConflicts.Add(new(null, conflicting.Id, accountId, row.Row, row.Minor));
 
             seen.TryAdd(identity, row);
             result.Rows.Add(Row(row.Row, status, row.Key, row.Minor));

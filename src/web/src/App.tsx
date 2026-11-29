@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react"
 import { Button } from "@/components/ui/button"
 import FinancialWorkspace, { type FinancialView } from "./FinancialWorkspace"
+import InvestigationWorkspace, { type InvestigationView } from "./InvestigationWorkspace"
 import ImportWorkspace from "./ImportWorkspace"
 import ReconciliationWorkspace from "./ReconciliationWorkspace"
 import OrganizationDetails, { type OrganizationView } from "./OrganizationView"
@@ -62,7 +63,8 @@ function Login({ onLogin }: { onLogin: () => Promise<void> }) {
 export default function App() {
   const [session, setSession] = useState<Session>({ kind: "loading" })
   const [organizationId, setOrganizationId] = useState<string | null>(null)
-  const [view, setView] = useState<"workspace" | OrganizationView | FinancialView | "upload" | "reconciliation">("workspace")
+  const [view, setView] = useState<"workspace" | OrganizationView | FinancialView | InvestigationView | "upload" | "reconciliation">("workspace")
+  const [investigationId, setInvestigationId] = useState<string>()
   const [publicStatus, setPublicStatus] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState(false)
@@ -88,6 +90,7 @@ export default function App() {
       setSession({ kind: "anonymous" })
       setView("workspace")
       setOrganizationId(null)
+      setInvestigationId(undefined)
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         setSession({ kind: "anonymous" })
@@ -110,6 +113,7 @@ export default function App() {
   const financialView = canReadFinancial && (view === "imports" || view === "invoices" || view === "bank-transactions")
     ? view : null
   const reconciliationView = canReadFinancial && view === "reconciliation"
+  const investigationView = canReadFinancial && (view === "matching-review" || view === "discrepancies") ? view : null
   const canUpload = view === "upload" && selected?.role === "FinanceAnalyst"
 
   return (
@@ -153,6 +157,7 @@ export default function App() {
                 <select id="organization" value={selected.id} onChange={(event) => {
                   setOrganizationId(event.target.value)
                   setView("workspace")
+                  setInvestigationId(undefined)
                 }}>
                   {session.memberships.map((membership) => (
                     <option value={membership.id} key={membership.id}>{membership.name}</option>
@@ -162,12 +167,16 @@ export default function App() {
               </div>
             )}
             <nav aria-label="Workspace">
-              <button type="button" aria-current={detailView === null && !financialView && !canUpload && !reconciliationView ? "page" : undefined}
+              <button type="button" aria-current={detailView === null && !financialView && !canUpload && !reconciliationView && !investigationView ? "page" : undefined}
                 onClick={() => setView("workspace")}>Workspace</button>
               {selected?.role === "FinanceAnalyst" &&
                 <button type="button" aria-current={canUpload ? "page" : undefined} onClick={() => setView("upload")}>Data imports</button>}
               {canReadFinancial && <>
                 <button type="button" aria-current={reconciliationView ? "page" : undefined} onClick={() => setView("reconciliation")}>Reconciliation</button>
+                <button type="button" aria-current={investigationView === "matching-review" ? "page" : undefined}
+                  onClick={() => { setInvestigationId(undefined); setView("matching-review") }}>Matching review</button>
+                <button type="button" aria-current={investigationView === "discrepancies" ? "page" : undefined}
+                  onClick={() => { setInvestigationId(undefined); setView("discrepancies") }}>Discrepancies</button>
                 <button type="button" aria-current={financialView === "imports" ? "page" : undefined} onClick={() => setView("imports")}>Import history</button>
                 <button type="button" aria-current={financialView === "invoices" ? "page" : undefined} onClick={() => setView("invoices")}>Invoices</button>
                 <button type="button" aria-current={financialView === "bank-transactions" ? "page" : undefined} onClick={() => setView("bank-transactions")}>Bank transactions</button>
@@ -190,8 +199,12 @@ export default function App() {
                 ? <FinancialWorkspace key={`${selected.id}/${financialView}`} organizationId={selected.id}
                     view={financialView} refreshAccess={() => void refreshAccess()} />
                 : selected && reconciliationView
-                  ? <ReconciliationWorkspace key={selected.id} organizationId={selected.id} canStart={selected.role === "FinanceAnalyst"} />
-                  : <WorkspaceStatus />}
+                  ? <ReconciliationWorkspace key={selected.id} organizationId={selected.id} canStart={selected.role === "FinanceAnalyst"}
+                      openInvestigation={(caseId) => { setInvestigationId(caseId); setView("discrepancies") }} />
+                  : selected && investigationView
+                    ? <InvestigationWorkspace key={`${selected.id}/${investigationView}/${investigationId ?? ""}`} organizationId={selected.id}
+                        view={investigationView} role={selected.role} initialCaseId={investigationId} />
+                    : <WorkspaceStatus />}
         </>
       )}
     </>

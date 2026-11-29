@@ -65,7 +65,8 @@ public sealed class ImportIntegrationTests
         Assert.Equal("row:2", rows[0].SourceLocation);
         Assert.Equal("abc", rows[0].Description);
         var events = await db.AuditEvents.Where(row => row.OrganizationId == id && row.Action.StartsWith("import.")).ToListAsync(Ct);
-        Assert.Equal(3, events.Count);
+        Assert.Equal(3, events.Count(value => value.Action is "import.confirmed" or "import.reused"));
+        Assert.Equal(2, events.Count(value => value.Action == "import.conflict-observed"));
         Assert.All(events, entry => Assert.Equal(analyst.User.Id, entry.ActorId));
         Assert.Equal(2, await db.ImportBatches.CountAsync(row => row.OrganizationId == id, Ct));
         var history = await user.GetFromJsonAsync<JsonElement[]>($"/api/v1/organizations/{id}/imports", Ct);
@@ -208,7 +209,9 @@ public sealed class ImportIntegrationTests
         var db = scope.ServiceProvider.GetRequiredService<LedgerLensDbContext>();
         Assert.Equal(2, await db.BankTransactions.CountAsync(value => value.OrganizationId == id, Ct));
         Assert.Single(await db.ImportBatches.Where(value => value.OrganizationId == id).ToListAsync(Ct));
-        Assert.Equal(2, await db.AuditEvents.CountAsync(value => value.OrganizationId == id && value.Action.StartsWith("import."), Ct));
+        Assert.Equal(2, await db.AuditEvents.CountAsync(value => value.OrganizationId == id
+            && (value.Action == "import.confirmed" || value.Action == "import.reused"), Ct));
+        Assert.Equal(2, await db.AuditEvents.CountAsync(value => value.OrganizationId == id && value.Action == "import.conflict-observed", Ct));
     }
 
     [Fact]

@@ -18,7 +18,7 @@ public sealed class ReconciliationIntegrationTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private const string Payer = "VKN:0000000001";
-    private const string Reference = "SYN2026000000001";
+    internal const string Reference = "SYN2026000000001";
 
     [Fact]
     public async Task AppliesExactPartialPaymentsPersistsEvidenceAndEnforcesScopePermissionsAndRetryKey()
@@ -359,14 +359,14 @@ public sealed class ReconciliationIntegrationTests
         db.ChangeTracker.Clear();
     }
 
-    private static Task<HttpResponseMessage> StartAsync(HttpClient client, Guid organizationId, Guid accountId, Guid key,
+    internal static Task<HttpResponseMessage> StartAsync(HttpClient client, Guid organizationId, Guid accountId, Guid key,
         bool csrf = true)
         => PostgreSqlApplication.SendAsync(client, HttpMethod.Post, Route(organizationId),
             new { requestId = key, bankAccountId = accountId, cutoff = "2026-11-30" }, csrf);
 
     private static string Route(Guid organizationId) => $"/api/v1/organizations/{organizationId}/reconciliation/runs";
 
-    private static async Task<Fixture> SetUpAsync(PostgreSqlApplication app, long total)
+    internal static async Task<Fixture> SetUpAsync(PostgreSqlApplication app, long total)
     {
         var owner = await app.CreateUserAsync();
         var finance = await app.CreateUserAsync();
@@ -383,7 +383,7 @@ public sealed class ReconciliationIntegrationTests
         return new(organization.Id, first.Id, second.Id, invoiceId, batch.Id, finance);
     }
 
-    private static async Task GrantAsync(PostgreSqlApplication app, Guid organization, Guid user, OrganizationRole role)
+    internal static async Task GrantAsync(PostgreSqlApplication app, Guid organization, Guid user, OrganizationRole role)
     {
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<LedgerLensDbContext>();
@@ -391,7 +391,7 @@ public sealed class ReconciliationIntegrationTests
         await db.SaveChangesAsync(Ct);
     }
 
-    private static async Task<Guid> AddInvoiceAsync(PostgreSqlApplication app, Guid organization, string reference, long total)
+    internal static async Task<Guid> AddInvoiceAsync(PostgreSqlApplication app, Guid organization, string reference, long total)
     {
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<LedgerLensDbContext>();
@@ -407,14 +407,14 @@ public sealed class ReconciliationIntegrationTests
         return invoice.Id;
     }
 
-    private static async Task<Guid> AddPaymentAsync(PostgreSqlApplication app, Fixture fixture, Guid account, string key, long minor, int day = 4)
+    internal static async Task<Guid> AddPaymentAsync(PostgreSqlApplication app, Fixture fixture, Guid account, string key, long minor, int day = 4, string? reference = Reference)
     {
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<LedgerLensDbContext>();
         var row = new BankTransaction
         {
             OrganizationId = fixture.OrganizationId, BankAccountId = account, ImportBatchId = fixture.BankBatchId,
-            Source = "fixture-bank", ExternalKey = key, BookingDate = new(2026, 11, day), Reference = Reference, CounterpartyKey = Payer,
+            Source = "fixture-bank", ExternalKey = key, BookingDate = new(2026, 11, day), Reference = reference, CounterpartyKey = Payer,
             AmountMinor = minor, OriginalAmount = "synthetic", SourceLocation = "row:2"
         };
         db.BankTransactions.Add(row);
@@ -428,7 +428,7 @@ public sealed class ReconciliationIntegrationTests
         ParserVersion = "fixture", RecordedAt = DateTimeOffset.UtcNow
     };
 
-    private static async Task<NpgsqlConnection> ConnectAsync(bool migrator = false)
+    internal static async Task<NpgsqlConnection> ConnectAsync(bool migrator = false)
     {
         var name = migrator ? "LEDGERLENS_TEST_MIGRATOR_CONNECTION" : "LEDGERLENS_TEST_CONNECTION";
         var connection = new NpgsqlConnection(Environment.GetEnvironmentVariable(name)
@@ -437,14 +437,14 @@ public sealed class ReconciliationIntegrationTests
         return connection;
     }
 
-    private static async Task LockOrganizationAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid organizationId)
+    internal static async Task LockOrganizationAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid organizationId)
     {
         await using var command = new NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtextextended(CAST(@org AS text), 0))", connection, transaction);
         command.Parameters.AddWithValue("org", organizationId);
         await command.ExecuteNonQueryAsync(Ct);
     }
 
-    private static async Task WaitForAdvisoryAsync(NpgsqlConnection connection, Guid organization, bool granted, int count)
+    internal static async Task WaitForAdvisoryAsync(NpgsqlConnection connection, Guid organization, bool granted, int count)
     {
         await using var command = new NpgsqlCommand("""
             WITH lock_key AS (SELECT hashtextextended(CAST(@org AS text), 0) AS value)
@@ -465,6 +465,6 @@ public sealed class ReconciliationIntegrationTests
         Assert.Fail("Expected independent PostgreSQL sessions did not reach the advisory lock gate.");
     }
 
-    private sealed record Fixture(Guid OrganizationId, Guid FirstAccount, Guid SecondAccount, Guid InvoiceId, Guid BankBatchId,
+    internal sealed record Fixture(Guid OrganizationId, Guid FirstAccount, Guid SecondAccount, Guid InvoiceId, Guid BankBatchId,
         (ApplicationUser User, string Password) Finance);
 }
