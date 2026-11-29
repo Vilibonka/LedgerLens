@@ -1,0 +1,18 @@
+# STRIDE threat model
+
+The test and demonstration boundary is an authorized local LedgerLens instance using synthetic data. Abuse targets include account identity, financial state, imported evidence, audit history, and the build supply chain.
+
+| STRIDE concern | Trust boundary and planned verification |
+|---|---|
+| Spoofing | At the browser/API boundary, verify session identity, login limits, CSRF protection, logout, and expired-session behavior when M2 introduces Identity. |
+| Tampering | At the import/parser and API/database boundaries, check DTO allowlists, scoped writes, XML DTD and external resolution rejection, and transactional failure cases. |
+| Repudiation | At financial decisions and audit storage, test actor/decision attribution, required reasons, correlation, and append-only permissions for the application role. Direct DBA and backup access are outside that immutability guarantee. |
+| Information disclosure | At organization, browser, and logs boundaries, test object and list isolation, sanitized errors and logging, output encoding, and export safety. |
+| Denial of service | At uploads, API, database, and candidate evaluation, verify bounded parsing and computation, timeouts, and rate limits. |
+| Elevation of privilege | At membership checks, persistence, and CI, verify role restrictions, tenant constraints, limited runtime/CI privileges, and control of credential access. |
+
+## Evidence and milestones
+
+M1 starts dependency auditing and secret scanning, uses loopback bindings, and tests limited health responses. M2 through M8 add security regression tests as each trust boundary is implemented. M9 includes OWASP ZAP baseline and authenticated DAST, controlled manual penetration testing, project-specific Semgrep rules where they add coverage, manual secure code review, and SCA/SBOM. Use the authorized local application with synthetic roles and records.
+
+Record finding classification and severity, affected surface, owner, fix status, the regression check, and remediation verification evidence in project-controlled records. Track a focused [OWASP ASVS 5.0.0](https://asvs.owasp.org/downloads/) control-to-evidence matrix with control ID, scope, test or review artifact, result, and remaining gaps. Scanner results are one source of verification evidence.

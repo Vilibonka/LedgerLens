@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/backend/LedgerLens.Api/LedgerLens.Api.csproj" />
+    <Project Path="src/backend/LedgerLens.Domain/LedgerLens.Domain.csproj" />
+    <Project Path="src/backend/LedgerLens.Infrastructure/LedgerLens.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LedgerLens.Api.Tests/LedgerLens.Api.Tests.csproj" />
+  </Folder>
+</Solution>

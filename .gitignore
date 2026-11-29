@@ -1,0 +1,23 @@
+# Local settings and credentials
+.env
+.env.*
+!.env.example
+*.pfx
+*.key
+
+# .NET and editor output
+**/bin/
+**/obj/
+TestResults/
+.vs/
+.idea/
+.vscode/
+*.user
+
+# Web and test output
+**/node_modules/
+**/dist/
+*.tsbuildinfo
+playwright-report/
+test-results/
+artifacts/

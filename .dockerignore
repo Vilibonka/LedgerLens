@@ -1,0 +1,12 @@
+.git
+.github
+.env
+.env.*
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+artifacts
+docs
+tests
