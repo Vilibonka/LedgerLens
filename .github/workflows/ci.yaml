@@ -84,10 +84,12 @@ jobs:
           docker compose config --quiet
           docker compose up --build --wait
           python3 tests/smoke/compose.py
+          python3 tests/smoke/imports.py
 
       - name: Verify identity and financial persistence against PostgreSQL
         env:
           LEDGERLENS_TEST_CONNECTION: "Host=127.0.0.1;Port=5433;Database=ledgerlens;Username=ledgerlens_runtime;Password=${{ env.LEDGERLENS_RUNTIME_PASSWORD }};Timeout=5"
+          LEDGERLENS_TEST_MIGRATOR_CONNECTION: "Host=127.0.0.1;Port=5433;Database=ledgerlens;Username=ledgerlens_migrator;Password=${{ env.LEDGERLENS_MIGRATOR_PASSWORD }};Timeout=5"
         run: dotnet test LedgerLens.slnx --configuration Release --no-build --filter "Category=PostgreSQL"
 
       - name: Tear down the CI Compose stack

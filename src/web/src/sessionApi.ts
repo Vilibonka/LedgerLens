@@ -13,14 +13,17 @@ export interface CurrentUser {
 }
 
 export class ApiError extends Error {
-  constructor(readonly status: number) {
+  constructor(readonly status: number, readonly details: unknown = null) {
     super(`Request failed with status ${status}`)
   }
 }
 
 export async function api<T>(path: string, request?: RequestInit): Promise<T> {
   const response = await fetch(`/api/v1${path}`, request)
-  if (!response.ok) throw new ApiError(response.status)
+  if (!response.ok) {
+    const details: unknown = await response.json().catch(() => null)
+    throw new ApiError(response.status, details)
+  }
   return (response.status === 204 ? undefined : await response.json()) as T
 }
 

@@ -1,4 +1,5 @@
 using LedgerLens.Domain;
+using LedgerLens.Infrastructure.Ingestion;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,6 +15,8 @@ public sealed class LedgerLensDbContext(DbContextOptions<LedgerLensDbContext> op
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
     public DbSet<BankTransaction> BankTransactions => Set<BankTransaction>();
+    public DbSet<ImportPreview> ImportPreviews => Set<ImportPreview>();
+    public DbSet<ImportedFile> ImportedFiles => Set<ImportedFile>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
 
     protected override void OnModelCreating(ModelBuilder model)
@@ -43,5 +46,6 @@ public sealed class LedgerLensDbContext(DbContextOptions<LedgerLensDbContext> op
         });
 
         FinancialMapping.Configure(model);
+        ImportStorage.Configure(model);
     }
 }

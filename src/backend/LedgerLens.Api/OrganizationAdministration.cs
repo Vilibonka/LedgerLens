@@ -37,7 +37,7 @@ internal static class OrganizationAdministration
             return Results.Problem(title: "Only operating roles can be assigned through this endpoint.", statusCode: 400);
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await LockOrganizationAsync(db, organizationId, ct);
+        await OrganizationAccess.LockAsync(db, organizationId, ct);
         var existing = await db.Memberships.FindAsync([organizationId, userId], ct);
         var previousRole = existing?.Role;
         if (previousRole == OrganizationRole.Administrator)
@@ -71,7 +71,7 @@ internal static class OrganizationAdministration
         HttpContext context, UserManager<ApplicationUser> users, LedgerLensDbContext db, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await LockOrganizationAsync(db, organizationId, ct);
+        await OrganizationAccess.LockAsync(db, organizationId, ct);
         var existing = await db.Memberships.FindAsync([organizationId, userId], ct);
         if (existing is null)
             return Results.NotFound();
@@ -118,9 +118,6 @@ internal static class OrganizationAdministration
 
         return Results.Created($"/api/v1/organizations/{organizationId}/bank-accounts/{account.Id}", account);
     }
-
-    private static Task<int> LockOrganizationAsync(LedgerLensDbContext db, Guid organizationId, CancellationToken ct)
-        => db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended(CAST({organizationId} AS text), 0))", ct);
 
     private static async Task<IResult> ListAuditAsync(Guid organizationId, int? offset, int? limit, LedgerLensDbContext db, CancellationToken ct)
         => Results.Ok(await db.AuditEvents.AsNoTracking().Where(value => value.OrganizationId == organizationId)

@@ -18,6 +18,13 @@ The test and demonstration boundary is an authorized local LedgerLens instance u
 - The migration role owns database objects. The runtime role has narrow write grants and append-only access to audit and source history. The runtime still controls audit insertion, and database owners or backup operators can modify stored history. Authentication events omit password, email, cookie, and token material.
 - Local Compose uses unencrypted Data Protection key storage in a private app volume. Keep the volume private and configure protected key storage for a deployed instance. Direct HTTPS is supported. Forwarded scheme handling requires trusted-proxy deployment configuration.
 
+## M3 ingestion controls
+
+- The upload route applies membership and CSRF checks before parsing. Context, size, concurrency, row, field, nesting, and preview quotas bound processing. Uploaded paths are discarded.
+- Namespace-aware XML parsing prohibits DTDs and external resolution. CSV decoding rejects invalid UTF-8. Parser errors omit raw field values and exceptions.
+- Confirmation revalidates membership and record identities inside a serialized PostgreSQL transaction. Source evidence and audit entries commit atomically. Preview ownership applies to lookup and confirmation.
+- Confirmed originals are private attachment downloads, and expired previews are cleaned up. Raw CSV evidence can contain untrusted text and should be inspected as data. See [ingestion](INGESTION.md).
+
 ## Evidence and milestones
 
 M1 starts dependency auditing and secret scanning, uses loopback bindings, and tests limited health responses. M2 through M8 add security regression tests as each trust boundary is implemented. M9 includes OWASP ZAP baseline and authenticated DAST, controlled manual penetration testing, project-specific Semgrep rules where they add coverage, manual secure code review, and SCA/SBOM. Use the authorized local application with synthetic roles and records.

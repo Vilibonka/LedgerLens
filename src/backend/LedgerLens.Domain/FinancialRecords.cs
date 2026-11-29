@@ -51,6 +51,7 @@ public sealed class Invoice
     public required Guid ImportBatchId { get; init; }
     public required string Source { get; init; }
     public required string IssuerKey { get; init; }
+    public string? BuyerKey { get; init; }
     public required string InvoiceNumber { get; init; }
     public required Guid SourceUuid { get; init; }
     public required DateOnly IssueDate { get; init; }
@@ -84,6 +85,7 @@ public sealed class BankTransaction
     public required DateOnly BookingDate { get; init; }
     public string? CounterpartyKey { get; init; }
     public string? Reference { get; init; }
+    public string? Description { get; init; }
     public string Currency { get; init; } = TryMoney.Currency;
     public required long AmountMinor { get; init; }
     public required string OriginalAmount { get; init; }

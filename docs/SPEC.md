@@ -15,6 +15,8 @@ Analysts need to see why a match was suggested, reviewers need source evidence f
 - Use namespace-aware XML parsing and explicit limits on bytes, rows, and fields. Define Turkish date and decimal handling. Preview records and row-level errors before commit. Preserve original values, source location, parser version, and batch history. Approval is transactional and replaying an import is idempotent.
 - Start with UBL 2.1, `TR1.2`, `TEMELFATURA`, and `SATIS`. Read the invoice number, UUID, issue date, optional payment due date, issuer and customer identity, document currency, payable amount, and line IDs and amounts. MVP CSV v1 uses UTF-8 and a semicolon delimiter. Require account key, transaction ID, booking date, amount, currency, and reference. Counterparty key and description are optional. Verify each incoming transaction's account against the importing organization. See the [GİB e-Fatura technical documentation and UBL-TR 1.2.1 package](https://ebelge.gib.gov.tr/efaturamevzuat.html).
 
+The [M3 ingestion contract](INGESTION.md) defines the supported source fields, CSV headers, exact amount parsing, preview lifecycle, and identity semantics.
+
 ## Reconciliation and investigations
 
 - Start with deterministic exact-reference and one-to-one/partial allocation. Interpret references within organization, issuer, and source context. Scope bank data by organization and account. Conflicting counterparty evidence and unresolved issuer ambiguity require manual review. Confidence scores are explainable heuristics. Automatic allocation requires an independent evidence policy.

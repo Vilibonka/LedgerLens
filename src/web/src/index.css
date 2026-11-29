@@ -276,3 +276,74 @@ input:focus-visible, select:focus-visible, button:focus-visible {
   outline: 2px solid var(--teal);
   outline-offset: 2px;
 }
+
+.finance-workspace { max-width: 76rem; }
+
+.import-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.65rem;
+  justify-items: start;
+  padding: clamp(1rem, 4vw, 1.5rem);
+}
+
+.import-form label { font-weight: 620; }
+
+.import-form input, .import-form select, .financial-filters input, .financial-filters select {
+  max-width: 100%;
+  min-height: 2.45rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 0.4rem;
+  border: 1px solid var(--line);
+  background: var(--page);
+  color: var(--ink);
+}
+
+.import-form input[type="file"] { padding: 0.5rem; }
+
+.field-note, .preview-note {
+  color: var(--muted);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.preview-note { padding: 0 1.2rem 1rem; }
+.preview-note.error-text { color: var(--status-bad); }
+.import-alert { padding-top: 1rem; }
+.csv-header, .digest { font-family: ui-monospace, monospace; }
+.digest { overflow-wrap: anywhere; max-width: 30ch; white-space: normal; }
+.table-scroll { max-width: 100%; overflow-x: auto; }
+
+.financial-table {
+  width: 100%;
+  text-align: left;
+  font-size: 0.9rem;
+  border-collapse: collapse;
+}
+
+.financial-table th, .financial-table td {
+  padding: 0.75rem 1rem;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.financial-table thead { background: var(--page); }
+.financial-table small { display: block; color: var(--muted); }
+.financial-table .money { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.financial-table a, .import-form a { color: var(--teal); text-decoration: underline; }
+
+.table-pager, .financial-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.table-pager { padding: 0.85rem 1rem; }
+.financial-filters { margin-top: 1.35rem; }
+.source-details { display: grid; grid-template-columns: auto 1fr; gap: 0.35rem 0.85rem; min-width: 0; }
+.source-details dt { font-weight: 600; }
+.source-details dd { overflow-wrap: anywhere; }
+.import-form h2 { font-weight: 650; }

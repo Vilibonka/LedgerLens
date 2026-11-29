@@ -1,0 +1,23 @@
+{
+  "bankAccount": "synthetic-try",
+  "bankSource": "demo-bank",
+  "inOrder": [
+    { "file": "invoice-normal.xml", "accepted": 1, "duplicates": 0, "inserted": 1, "minor": ["125000"] },
+    { "file": "invoice-duplicate-file.xml", "accepted": 0, "duplicates": 1, "inserted": 0, "identicalFile": true },
+    { "file": "invoice-duplicate-record.xml", "accepted": 0, "duplicates": 1, "inserted": 0 },
+    { "file": "invoice-conflict.xml", "conflicts": 1 },
+    { "file": "invoice-unsupported.xml", "rejected": 1 },
+    { "file": "invoice-partial.xml", "accepted": 1, "inserted": 1, "minor": ["50000"] },
+    { "file": "invoice-multiple.xml", "accepted": 1, "inserted": 1, "minor": ["100000"] },
+    { "file": "invoice-underpaid.xml", "accepted": 1, "inserted": 1, "minor": ["80000"] },
+    { "file": "invoice-overpaid.xml", "accepted": 1, "inserted": 1, "minor": ["60000"] },
+    { "file": "invoice-missing.xml", "accepted": 1, "inserted": 1, "minor": ["35000"] },
+    { "file": "bank-main.csv", "accepted": 9, "duplicates": 0, "inserted": 9, "minor": ["125000", "20000", "40000", "60000", "125000", "70000", "65000", "3333", "-123"] },
+    { "file": "bank-duplicate-file.csv", "accepted": 0, "duplicates": 9, "inserted": 0, "identicalFile": true },
+    { "file": "bank-duplicate-record.csv", "accepted": 0, "duplicates": 1, "inserted": 0 },
+    { "file": "bank-conflict.csv", "conflicts": 1 },
+    { "file": "bank-invalid.csv", "rejected": 4 },
+    { "file": "bank-boundary.csv", "accepted": 2, "inserted": 2, "minor": ["9223372036854775807", "-9223372036854775808"] },
+    { "file": "bank-overflow.csv", "rejected": 1 }
+  ]
+}

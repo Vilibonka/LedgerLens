@@ -46,6 +46,22 @@ A successful assignment returns 204. Refresh **Members** to see the role. Use `F
 
 The default API port is 8080 and PostgreSQL is published on port 5433. Both bind to loopback. Configure alternative ports in `.env` if needed. `docker compose down` stops the stack and retains the database volume.
 
+### Try financial ingestion
+
+Generate the synthetic fixtures as described in [Secure financial data ingestion](docs/INGESTION.md). Follow the same membership assignment shown above with `FinanceAnalyst` for the import user. While signed in as the Administrator, register an account using the organization ID printed by bootstrap.
+
+```js
+const organizationId = "<organization ID>"
+const { token } = await fetch("/api/v1/auth/csrf").then((response) => response.json())
+await fetch(`/api/v1/organizations/${organizationId}/bank-accounts`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": token },
+  body: JSON.stringify({ source: "demo-bank", externalKey: "synthetic-try", displayName: "Synthetic TRY account" }),
+})
+```
+
+Sign in as the Finance Analyst. Open **Data imports**, choose the file format, and upload `invoice-normal.xml` or `bank-main.csv`. Use `demo-bank` as the CSV source. Review the results and confirm the import. Verify the batch under **Import history** and inspect the normalized record under **Invoices** or **Bank transactions**.
+
 ### Develop outside the application container
 
 Use [.NET SDK 10.0.404](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) and [Node.js 24.22.3 LTS](https://nodejs.org/en/blog/release/v24.22.3/) with its bundled npm. Install Node.js from the official archive or use the pinned `.nvmrc` version with an existing version manager. Python 3 is required only for the Compose smoke check.
@@ -85,16 +101,25 @@ npm --prefix src/web run build
 docker compose config --quiet
 docker compose up --build --wait
 python3 tests/smoke/compose.py
+python3 tests/smoke/imports.py
 set -a
 . ./.env
 set +a
 export LEDGERLENS_TEST_CONNECTION="Host=127.0.0.1;Port=${LEDGERLENS_DB_PORT:-5433};Database=ledgerlens;Username=ledgerlens_runtime;Password=${LEDGERLENS_RUNTIME_PASSWORD};Timeout=5"
+export LEDGERLENS_TEST_MIGRATOR_CONNECTION="Host=127.0.0.1;Port=${LEDGERLENS_DB_PORT:-5433};Database=ledgerlens;Username=ledgerlens_migrator;Password=${LEDGERLENS_MIGRATOR_PASSWORD};Timeout=5"
 dotnet test LedgerLens.slnx --configuration Release --no-build --filter "Category=PostgreSQL"
 dotnet tool restore
 dotnet tool run dotnet-ef migrations has-pending-model-changes --no-build --configuration Release \
   --project src/backend/LedgerLens.Infrastructure --startup-project src/backend/LedgerLens.Api
 dotnet package list --project LedgerLens.slnx --no-restore --include-transitive --vulnerable
 npm --prefix src/web audit --audit-level=high
+```
+
+For a Chromium check of upload, preview, confirmation, and source inspection, install the Playwright browser without system changes and run the browser option against that same local test application.
+
+```sh
+(cd src/web && npx --no-install playwright install chromium --only-shell)
+python3 tests/smoke/imports.py --browser
 ```
 
 Run the smoke check and PostgreSQL tests against a disposable local Compose instance. Integration tests create synthetic rows that persist until the test database is retired. The smoke check queries PostgreSQL, verifies the served frontend, briefly stops the database to test the health contract, and restarts it. CI also uses [Gitleaks](https://github.com/gitleaks/gitleaks) to scan Git history and the checked-out files. To scan an uncommitted local worktree, copy only the files intended for Git into a temporary directory.

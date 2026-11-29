@@ -28,7 +28,8 @@ Obtain a request token from `GET /api/v1/auth/csrf` and send it in `X-CSRF-TOKEN
 | Read bank account registry | Yes | Yes | Yes | Yes |
 | Register a bank account | Yes |  |  |  |
 | Read members and assign or revoke operating roles | Yes |  |  |  |
-| Read invoices and bank transactions |  | Yes | Yes | Yes |
+| Read invoices, bank transactions, import history, and source originals |  | Yes | Yes | Yes |
+| Upload and confirm owned import previews |  | Yes |  |  |
 | Read organization audit activity |  |  |  | Yes |
 
 Roles have one value per organization and are looked up on every scoped request. HTTP routes cannot assign or remove the bootstrap administrator. Financial review is a future Reviewer capability. Routes return 401 for unauthenticated access, 403 for a known organization with insufficient permissions, and 404 for missing membership or a missing resource within the authorized scope. Source record and audit queries include the organization predicate. Organization selection changes the client view and sends the chosen organization in the route. PostgreSQL grants and composite foreign keys protect database relationships. Tenant read isolation is enforced by the application.
@@ -43,4 +44,4 @@ Audit records contain action, timestamp, actor, organization, resource, correlat
 
 ## Approved evolution
 
-M3 adds secure, transactional import workflows using the source identity and provenance model. M4 adds reconciliation snapshots, candidates, and postings. M5 adds review decisions. M6 adds effective-dated rules, replay, and counterfactual investigation. See [financial invariants](FINANCIAL_INVARIANTS.md) for the approved balance and reproducibility contracts.
+M3 extends the source model with private preview and immutable original-file tables. Confirmation reuses the organization transaction lock for membership revalidation and import serialization. See [ingestion](INGESTION.md) for identity and retention. M4 adds reconciliation snapshots, candidates, and postings. M5 adds review decisions. M6 adds effective-dated rules, replay, and counterfactual investigation. See [financial invariants](FINANCIAL_INVARIANTS.md) for the approved balance and reproducibility contracts.

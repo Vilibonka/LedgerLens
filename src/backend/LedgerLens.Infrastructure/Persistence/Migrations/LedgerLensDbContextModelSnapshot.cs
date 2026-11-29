@@ -86,6 +86,10 @@ namespace LedgerLens.Infrastructure.Persistence.Migrations
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)");
+
                     b.Property<string>("ExternalKey")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -176,6 +180,10 @@ namespace LedgerLens.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<string>("BuyerKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
 
                     b.Property<string>("Currency")
                         .IsRequired()
@@ -422,6 +430,96 @@ namespace LedgerLens.Infrastructure.Persistence.Migrations
                     b.ToTable("AuditEvents");
                 });
 
+            modelBuilder.Entity("LedgerLens.Infrastructure.Ingestion.ImportPreview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("Content")
+                        .HasColumnType("bytea");
+
+                    b.Property<int>("Duplicates")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Format")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IdenticalFile")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Inserted")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt")
+                        .HasFilter("\"BatchId\" IS NULL");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("OrganizationId", "BatchId", "Source");
+
+                    b.HasIndex("OrganizationId", "OwnerId", "ExpiresAt");
+
+                    b.ToTable("ImportPreviews", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Preview_Format", "\"Format\" IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_Preview_Payload", "(\"BatchId\" IS NULL AND octet_length(\"Content\") BETWEEN 1 AND 5242880 AND \"Content\" IS NOT NULL) OR (\"BatchId\" IS NOT NULL AND \"Content\" IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Ingestion.ImportedFile", b =>
+                {
+                    b.Property<Guid>("ImportBatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<int>("Duplicates")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Format")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Inserted")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ImportBatchId");
+
+                    b.ToTable("ImportedFiles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ImportedFile_Format", "\"Format\" IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_ImportedFile_Size", "octet_length(\"Content\") BETWEEN 1 AND 5242880");
+                        });
+                });
+
             modelBuilder.Entity("LedgerLens.Infrastructure.OrganizationMembership", b =>
                 {
                     b.Property<Guid>("OrganizationId")
@@ -573,6 +671,36 @@ namespace LedgerLens.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Ingestion.ImportPreview", b =>
+                {
+                    b.HasOne("LedgerLens.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LedgerLens.Infrastructure.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LedgerLens.Domain.ImportBatch", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "BatchId", "Source")
+                        .HasPrincipalKey("OrganizationId", "Id", "Source")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Ingestion.ImportedFile", b =>
+                {
+                    b.HasOne("LedgerLens.Domain.ImportBatch", null)
+                        .WithOne()
+                        .HasForeignKey("LedgerLens.Infrastructure.Ingestion.ImportedFile", "ImportBatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("LedgerLens.Infrastructure.OrganizationMembership", b =>

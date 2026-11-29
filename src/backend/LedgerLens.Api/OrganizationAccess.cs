@@ -50,6 +50,9 @@ internal static class OrganizationAccess
                 : Results.StatusCode(StatusCodes.Status403Forbidden);
         });
 
+    public static Task<int> LockAsync(LedgerLensDbContext db, Guid organizationId, CancellationToken ct)
+        => db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended(CAST({organizationId} AS text), 0))", ct);
+
     public static Guid ActorId(HttpContext context, UserManager<ApplicationUser> users) =>
         Guid.Parse(users.GetUserId(context.User)!);
 

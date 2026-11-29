@@ -36,6 +36,7 @@ internal static class FinancialMapping
                 "\"Currency\" = 'TRY' AND \"PayableMinor\" > 0 AND \"SourceUuid\" <> '00000000-0000-0000-0000-000000000000'"));
             entity.Property(value => value.Source).HasMaxLength(64);
             entity.Property(value => value.IssuerKey).HasMaxLength(128);
+            entity.Property(value => value.BuyerKey).HasMaxLength(128);
             entity.Property(value => value.InvoiceNumber).HasMaxLength(128);
             entity.Property(value => value.Currency).HasMaxLength(3);
             entity.Property(value => value.OriginalAmount).HasMaxLength(128);
@@ -69,6 +70,7 @@ internal static class FinancialMapping
             entity.Property(value => value.SourceLocation).HasMaxLength(256);
             entity.Property(value => value.CounterpartyKey).HasMaxLength(128);
             entity.Property(value => value.Reference).HasMaxLength(256);
+            entity.Property(value => value.Description).HasMaxLength(1024);
             entity.HasOne<BankAccount>().WithMany().HasForeignKey(value => new { value.OrganizationId, value.BankAccountId, value.Currency, value.Source })
                 .HasPrincipalKey(value => new { value.OrganizationId, value.Id, value.Currency, value.Source }).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<ImportBatch>().WithMany().HasForeignKey(value => new { value.OrganizationId, value.ImportBatchId, value.Source })

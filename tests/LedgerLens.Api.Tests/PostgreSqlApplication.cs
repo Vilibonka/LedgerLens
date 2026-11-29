@@ -19,6 +19,7 @@ internal sealed class PostgreSqlApplication : WebApplicationFactory<Program>
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     public TestClock Clock { get; } = new();
+    public TestClock ImportClock { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -30,8 +31,11 @@ internal sealed class PostgreSqlApplication : WebApplicationFactory<Program>
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
             new Dictionary<string, string?> { ["ConnectionStrings:LedgerLens"] = connection }));
         builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<TimeProvider>(ImportClock);
             services.PostConfigure<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme,
-                options => options.TimeProvider = Clock));
+                options => options.TimeProvider = Clock);
+        });
     }
 
     public HttpClient CreateBrowser(bool handleCookies = true) => CreateClient(new()
@@ -70,14 +74,19 @@ internal sealed class PostgreSqlApplication : WebApplicationFactory<Program>
         using var request = new HttpRequestMessage(method, path);
         if (csrf)
         {
-            using var token = await client.GetAsync("/api/v1/auth/csrf", Ct);
-            token.EnsureSuccessStatusCode();
-            var json = await token.Content.ReadFromJsonAsync<JsonElement>(Ct);
-            request.Headers.Add("X-CSRF-TOKEN", json.GetProperty("token").GetString());
+            request.Headers.Add("X-CSRF-TOKEN", await VerificationTokenAsync(client));
         }
         if (body is not null)
             request.Content = JsonContent.Create(body);
         return await client.SendAsync(request, Ct);
+    }
+
+    public static async Task<string> VerificationTokenAsync(HttpClient client)
+    {
+        using var response = await client.GetAsync("/api/v1/auth/csrf", Ct);
+        response.EnsureSuccessStatusCode();
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        return json.GetProperty("token").GetString()!;
     }
 
     public static Task<HttpResponseMessage> LoginAsync(HttpClient client, ApplicationUser user, string password, bool csrf = true)

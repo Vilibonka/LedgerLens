@@ -63,6 +63,9 @@ internal static class Authentication
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.AddPolicy("imports", context => RateLimitPartition.GetConcurrencyLimiter(
+                context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "anonymous",
+                _ => new ConcurrencyLimiterOptions { PermitLimit = 2, QueueLimit = 0 }));
             options.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
                 context.Connection.RemoteIpAddress?.MapToIPv6().ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions

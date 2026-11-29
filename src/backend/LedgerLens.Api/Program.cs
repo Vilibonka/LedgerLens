@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using LedgerLens.Api;
 using LedgerLens.Infrastructure;
+using LedgerLens.Infrastructure.Ingestion;
 using Microsoft.Extensions.FileProviders;
 
 var isOperatorCommand = OperatorCommands.IsOperatorCommand(args);
@@ -20,6 +21,9 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false)));
 builder.Services.AddLedgerLensInfrastructure();
 builder.AddLedgerLensAuthentication();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<ImportAnalyzer>();
+builder.Services.AddHostedService<ExpiredImportCleanup>();
 
 var app = builder.Build();
 
@@ -60,6 +64,7 @@ api.MapSessionEndpoints();
 var organization = api.MapOrganizations();
 organization.MapAdministration();
 organization.MapFinancialRecords();
+organization.MapImports();
 
 app.Run();
 

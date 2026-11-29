@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react"
 import { Button } from "@/components/ui/button"
+import FinancialWorkspace, { type FinancialView } from "./FinancialWorkspace"
+import ImportWorkspace from "./ImportWorkspace"
 import OrganizationDetails, { type OrganizationView } from "./OrganizationView"
 import { ApiError, api, postSession, roleLabels, type CurrentUser, type Membership } from "./sessionApi"
 import WorkspaceStatus from "./WorkspaceStatus"
@@ -59,7 +61,7 @@ function Login({ onLogin }: { onLogin: () => Promise<void> }) {
 export default function App() {
   const [session, setSession] = useState<Session>({ kind: "loading" })
   const [organizationId, setOrganizationId] = useState<string | null>(null)
-  const [view, setView] = useState<"workspace" | OrganizationView>("workspace")
+  const [view, setView] = useState<"workspace" | OrganizationView | FinancialView | "upload">("workspace")
   const [publicStatus, setPublicStatus] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState(false)
@@ -102,6 +104,11 @@ export default function App() {
   const detailView = view === "members" && selected?.role === "Administrator"
     ? "members"
     : view === "audit" && selected?.role === "Auditor" ? "audit" : null
+
+  const canReadFinancial = Boolean(selected && selected.role !== "Administrator")
+  const financialView = canReadFinancial && (view === "imports" || view === "invoices" || view === "bank-transactions")
+    ? view : null
+  const canUpload = view === "upload" && selected?.role === "FinanceAnalyst"
 
   return (
     <>
@@ -153,8 +160,15 @@ export default function App() {
               </div>
             )}
             <nav aria-label="Workspace">
-              <button type="button" aria-current={detailView === null ? "page" : undefined}
+              <button type="button" aria-current={detailView === null && !financialView && !canUpload ? "page" : undefined}
                 onClick={() => setView("workspace")}>Workspace</button>
+              {selected?.role === "FinanceAnalyst" &&
+                <button type="button" aria-current={canUpload ? "page" : undefined} onClick={() => setView("upload")}>Data imports</button>}
+              {canReadFinancial && <>
+                <button type="button" aria-current={financialView === "imports" ? "page" : undefined} onClick={() => setView("imports")}>Import history</button>
+                <button type="button" aria-current={financialView === "invoices" ? "page" : undefined} onClick={() => setView("invoices")}>Invoices</button>
+                <button type="button" aria-current={financialView === "bank-transactions" ? "page" : undefined} onClick={() => setView("bank-transactions")}>Bank transactions</button>
+              </>}
               {selected?.role === "Administrator" &&
                 <button type="button" aria-current={detailView === "members" ? "page" : undefined}
                   onClick={() => setView("members")}>Members</button>}
@@ -167,7 +181,12 @@ export default function App() {
           {selected && detailView
             ? <OrganizationDetails key={`${selected.id}/${detailView}`} organizationId={selected.id}
                 view={detailView} refreshAccess={() => void refreshAccess()} />
-            : <WorkspaceStatus />}
+            : selected && canUpload
+              ? <ImportWorkspace key={selected.id} organizationId={selected.id} openHistory={() => setView("imports")} />
+              : selected && financialView
+                ? <FinancialWorkspace key={`${selected.id}/${financialView}`} organizationId={selected.id}
+                    view={financialView} refreshAccess={() => void refreshAccess()} />
+                : <WorkspaceStatus />}
         </>
       )}
     </>
