@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using LedgerLens.Domain;
 using LedgerLens.Infrastructure;
 using LedgerLens.Infrastructure.Ingestion;
+using LedgerLens.Infrastructure.Marketplace;
 using LedgerLens.Infrastructure.Reconciliation;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
@@ -31,6 +32,7 @@ internal static class ImportEndpoints
         {
             "ubl-tr-xml" => ImportFormat.UblTrXml,
             "bank-csv-v1" => ImportFormat.BankCsvV1,
+            ImportFormats.MarketplaceSource => ImportFormat.MarketplaceCsvV1,
             _ => (ImportFormat?)null
         };
         var contentType = context.Request.ContentType?.Split(';', 2)[0].Trim().ToLowerInvariant();
@@ -41,6 +43,8 @@ internal static class ImportEndpoints
 
         if (selectedFormat == ImportFormat.UblTrXml)
             source = ImportFormats.InvoiceSource;
+        else if (selectedFormat == ImportFormat.MarketplaceCsvV1)
+            source = ImportFormats.MarketplaceSource;
         else if (source is null || !OrganizationAdministration.IsKey(source, 64))
             return Results.Problem(title: "Select the registered bank source.", statusCode: 400);
 
@@ -77,7 +81,7 @@ internal static class ImportEndpoints
         var parsed = ImportFormats.Parse(selectedFormat.Value, content, ct);
         var analysis = await analyzer.AnalyzeAsync(parsed, organizationId, source, digest, ct);
         var report = analysis.Report(digest);
-        if (!report.CanConfirm && analysis.IdentityConflicts.Count == 0)
+        if (!report.CanConfirm && analysis.IdentityConflicts.Count == 0 && analysis.MarketplaceConflicts.Count == 0)
             return Results.Ok(report);
 
         var actor = Actor(context);
@@ -188,14 +192,35 @@ internal static class ImportEndpoints
         {
             return Results.Problem(title: "The source data changed during confirmation. Review the preview again.", statusCode: 409);
         }
+        catch (PostgresException error) when (error is
+            { SqlState: PostgresErrorCodes.CheckViolation, ConstraintName: "MarketplaceRefundCapacity" })
+        {
+            return Results.Problem(title: "Marketplace evidence conflicts with the confirmed records.", statusCode: 409);
+        }
         return Results.Ok(Receipt(preview, batchId));
     }
 
     private static async Task SaveConflictEvidenceAsync(LedgerLensDbContext db, Guid organizationId, Guid actor,
         string correlationId, string digest, ImportAnalysis analysis, DateTimeOffset now, CancellationToken ct)
     {
-        if (analysis.IdentityConflicts.Count == 0 || !await RejectedImportEvidence.RecordAsync(db, organizationId,
-            digest, analysis.IdentityConflicts, now, ct))
+        var added = analysis.IdentityConflicts.Count > 0 && await RejectedImportEvidence.RecordAsync(db, organizationId, digest, analysis.IdentityConflicts, now, ct);
+        if (analysis.MarketplaceConflicts.Count > 0)
+        {
+            var known = await db.AuditEvents.Where(value => value.OrganizationId == organizationId
+                && value.Action == "marketplace.import-conflict" && value.ResourceId.HasValue
+                && analysis.MarketplaceConflicts.Contains(value.ResourceId.Value))
+                .Select(value => value.ResourceId!.Value).ToArrayAsync(ct);
+            foreach (var id in analysis.MarketplaceConflicts.Except(known))
+            {
+                db.AuditEvents.Add(new()
+                {
+                    OrganizationId = organizationId, ActorId = actor, ResourceId = id,
+                    CorrelationId = correlationId, Action = "marketplace.import-conflict", OccurredAt = now
+                });
+                added = true;
+            }
+        }
+        if (!added)
             return;
 
         foreach (var record in db.ChangeTracker.Entries<RejectedImportEvidence>().Where(value => value.State == EntityState.Added).ToArray())
@@ -246,6 +271,18 @@ internal static class ImportEndpoints
             ExternalKey = item.Row.Key, BookingDate = item.Row.BookingDate, AmountMinor = item.Row.Minor,
             OriginalAmount = item.Row.OriginalAmount, SourceLocation = $"row:{item.Row.Row}", Reference = item.Row.Reference,
             CounterpartyKey = item.Row.Counterparty, Description = item.Row.Description
+        }));
+        db.MarketplaceRecords.AddRange(analysis.MarketplaceToInsert.Select(item => new MarketplaceRecord
+        {
+            OrganizationId = batch.OrganizationId, ImportBatchId = batch.Id, Source = batch.Source,
+            Marketplace = item.Row.Identity.Marketplace, Merchant = item.Row.Identity.Merchant,
+            Kind = item.Row.Identity.Kind, Key = item.Row.Identity.Key, OrderKey = item.Row.OrderKey,
+            SettlementKey = item.Row.SettlementKey, EventDate = item.Row.EventDate, BookingDate = item.Row.BookingDate,
+            AmountMinor = item.Row.AmountMinor, GrossMinor = item.Row.Reported?.Gross ?? 0,
+            CommissionMinor = item.Row.Reported?.Commission ?? 0, ProcessingMinor = item.Row.Reported?.Processing ?? 0,
+            FixedMinor = item.Row.Reported?.Fixed ?? 0, RefundMinor = item.Row.Reported?.Refund ?? 0,
+            OtherMinor = item.Row.Reported?.Other ?? 0, RefundMode = item.Row.Mode, BankAccountId = item.AccountId,
+            BankSource = item.Row.BankSource, SourceReference = item.Row.Reference, OriginalValues = item.Row.Originals, Row = item.Row.Row
         }));
         return batch.Id;
     }

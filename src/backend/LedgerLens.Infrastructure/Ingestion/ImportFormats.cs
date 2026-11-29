@@ -7,7 +7,8 @@ namespace LedgerLens.Infrastructure.Ingestion;
 public enum ImportFormat
 {
     UblTrXml = 1,
-    BankCsvV1 = 2
+    BankCsvV1 = 2,
+    MarketplaceCsvV1 = 3
 }
 
 public sealed record ImportIssue(int Row, string Code, string Message);
@@ -16,7 +17,10 @@ public sealed record InvoiceData(string Number, Guid Uuid, DateOnly IssueDate, D
 public sealed record InvoiceLineData(string Key, long Minor, string OriginalAmount);
 public sealed record BankRow(int Row, string Account, string Key, DateOnly BookingDate, long Minor, string OriginalAmount,
     string Reference, string? Counterparty, string? Description);
-public sealed record ParsedImport(InvoiceData? Invoice, IReadOnlyList<BankRow> Transactions, IReadOnlyList<ImportIssue> Issues);
+public sealed record ParsedImport(InvoiceData? Invoice, IReadOnlyList<BankRow> Transactions, IReadOnlyList<ImportIssue> Issues)
+{
+    public IReadOnlyList<MarketplaceRow> Marketplace { get; init; } = [];
+}
 
 public static class ImportFormats
 {
@@ -24,8 +28,15 @@ public static class ImportFormats
     public const int MaxRows = 10_000;
     public const string InvoiceSource = "ubl-tr";
 
-    public static string Version(ImportFormat format) =>
-        format == ImportFormat.UblTrXml ? "ubl-tr-1.2.1-subset-v1" : "bank-csv-v1";
+    public const string MarketplaceSource = "marketplace-csv-v1";
+
+    public static string Version(ImportFormat format) => format switch
+    {
+        ImportFormat.UblTrXml => "ubl-tr-1.2.1-subset-v1",
+        ImportFormat.BankCsvV1 => "bank-csv-v1",
+        ImportFormat.MarketplaceCsvV1 => MarketplaceSource,
+        _ => throw new ArgumentOutOfRangeException(nameof(format))
+    };
 
     public static ParsedImport Parse(ImportFormat format, byte[] content, CancellationToken ct = default)
     {
@@ -36,6 +47,7 @@ public static class ImportFormats
         {
             ImportFormat.UblTrXml => UblInvoiceParser.Parse(content, ct),
             ImportFormat.BankCsvV1 => BankCsvParser.Parse(content, ct),
+            ImportFormat.MarketplaceCsvV1 => MarketplaceCsvParser.Parse(content, ct),
             _ => new(null, [], [new(1, "format", "Unsupported import format.")])
         };
     }

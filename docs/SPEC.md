@@ -32,8 +32,9 @@ The [M5 investigation contract](INVESTIGATIONS.md) defines evidence scoring, dis
 ## Historical calculations and reporting
 
 - Store effective-dated commission, fixed fee, percentage, processing fee, refund, and rounding rules. Publish immutable rule sets. Reconstruct historical settlement totals and return component-level calculations. Reject overlapping rules within the same applicable scope and open a discrepancy when a required rule is missing.
-- Preserve input snapshots, source references, original amounts, starting balances, selected rule versions, configuration, and algorithm versions. Replay a run against those inputs even after new rules are published.
+- Preserve input snapshots, source references, original amounts, starting balances, selected rule versions, configuration, and algorithm versions. Replay a run against those inputs even after new rules are published. Reconstruct invoice, positive bank credit and marketplace payout evidence from business-effective dates and recorded-time cutoffs.
 - Support hypothetical commission rates, omitted refunds or settlements, unexpected fees, and alternative allocations as explicit scenarios. Compute and display the impact without creating source facts or writing real allocations. Identify evidence needed to resolve the original case.
+- M6 uses the [synthetic marketplace contract](TEMPORAL_FINANCIAL_RULES.md) and [versioned input format](INGESTION.md#synthetic-marketplace-csv-v1). Its bank decision consumes the same protected credit capacity as invoice reconciliation. Cash debits use their own confirmation evidence.
 - Derive invoice totals, received and reconciled funds, unmatched and outstanding balances, discrepancy counts and age, run history, and import statistics from persisted records. Define cohorts and calculations. The reconciliation rate is confirmed net allocation divided by eligible incoming funds in the selected bank booking period. Show no rate when the denominator is zero.
 
 ## Verification

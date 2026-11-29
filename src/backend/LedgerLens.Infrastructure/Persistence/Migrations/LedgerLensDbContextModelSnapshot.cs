@@ -490,7 +490,7 @@ namespace LedgerLens.Infrastructure.Persistence.Migrations
 
                     b.ToTable("ImportPreviews", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Preview_Format", "\"Format\" IN (1, 2)");
+                            t.HasCheckConstraint("CK_Preview_Format", "\"Format\" IN (1, 2, 3)");
 
                             t.HasCheckConstraint("CK_Preview_Payload", "(\"BatchId\" IS NULL AND octet_length(\"Content\") BETWEEN 1 AND 5242880 AND \"Content\" IS NOT NULL) OR (\"BatchId\" IS NOT NULL AND \"Content\" IS NULL)");
                         });
@@ -518,9 +518,349 @@ namespace LedgerLens.Infrastructure.Persistence.Migrations
 
                     b.ToTable("ImportedFiles", null, t =>
                         {
-                            t.HasCheckConstraint("CK_ImportedFile_Format", "\"Format\" IN (1, 2)");
+                            t.HasCheckConstraint("CK_ImportedFile_Format", "\"Format\" IN (1, 2, 3)");
 
                             t.HasCheckConstraint("CK_ImportedFile_Size", "octet_length(\"Content\") BETWEEN 1 AND 5242880");
+                        });
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Marketplace.FinancialRuleDraft", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("End")
+                        .HasColumnType("date");
+
+                    b.Property<long?>("FixedMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Marketplace")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("Rate")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Rounding")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateOnly>("Start")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("SupersedesId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("OrganizationId", "Marketplace", "Kind", "SupersedesId");
+
+                    b.ToTable("FinancialRuleDrafts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_FinancialRuleDraft_Terms", "\"Marketplace\" ~ '^[a-zA-Z0-9_-]{1,48}$' AND (\"End\" IS NULL OR \"End\" > \"Start\")\nAND \"Rounding\" IN ('AwayFromZero', 'ToEven') AND length(btrim(\"Reason\")) > 0\nAND ((\"Kind\" IN ('Commission', 'Processing', 'Refund') AND \"Rate\" IS NOT NULL AND \"Rate\" BETWEEN 0 AND 1\n      AND scale(\"Rate\") <= 8 AND \"FixedMinor\" IS NULL)\n  OR (\"Kind\" IN ('TransactionFee', 'OtherDeduction') AND \"Rate\" IS NULL AND \"FixedMinor\" IS NOT NULL AND \"FixedMinor\" >= 0))");
+                        });
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Marketplace.FinancialRulePublication", b =>
+                {
+                    b.Property<Guid>("DraftId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Marketplace")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("PublishedBy")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("DraftId");
+
+                    b.HasIndex("PublishedBy");
+
+                    b.HasIndex("OrganizationId", "Marketplace", "PublishedAt");
+
+                    b.HasIndex("OrganizationId", "Marketplace", "Kind", "DraftId")
+                        .IsUnique();
+
+                    b.ToTable("FinancialRulePublications", null, t =>
+                        {
+                            t.HasTrigger("FinancialRulePublicationIntervals");
+                        });
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Marketplace.MarketplaceBankDecision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("BankAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BankTransactionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<DateTimeOffset>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("RecordId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("OrganizationId", "BankTransactionId")
+                        .IsUnique();
+
+                    b.HasIndex("OrganizationId", "RecordId")
+                        .IsUnique();
+
+                    b.HasIndex("OrganizationId", "RequestId")
+                        .IsUnique();
+
+                    b.HasIndex("OrganizationId", "RecordId", "Currency");
+
+                    b.HasIndex("OrganizationId", "RunId", "BankAccountId");
+
+                    b.HasIndex("OrganizationId", "BankTransactionId", "BankAccountId", "Currency");
+
+                    b.ToTable("MarketplaceBankDecisions", null, t =>
+                        {
+                            t.HasTrigger("MarketplaceBankDecisionCapacity");
+
+                            t.HasCheckConstraint("CK_MarketplaceBankDecision_Action", "\"AmountMinor\" > 0 AND length(btrim(\"Reason\")) > 0 AND \"Currency\" = 'TRY'\nAND ((\"Action\" = 'Deposit' AND \"RunId\" IS NOT NULL) OR (\"Action\" = 'CashRefund' AND \"RunId\" IS NULL))");
+                        });
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Marketplace.MarketplaceCalculation", b =>
+                {
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BankAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("IntentFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Marketplace")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)");
+
+                    b.Property<string>("Merchant")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SettlementKey")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)");
+
+                    b.HasKey("RunId");
+
+                    b.HasIndex("OrganizationId", "RunId", "BankAccountId")
+                        .IsUnique();
+
+                    b.HasIndex("OrganizationId", "Marketplace", "Merchant", "SettlementKey");
+
+                    b.ToTable("MarketplaceCalculations");
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Marketplace.MarketplaceRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("BankAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BankSource")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateOnly?>("BookingDate")
+                        .HasColumnType("date");
+
+                    b.Property<long>("CommissionMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<DateOnly>("EventDate")
+                        .HasColumnType("date");
+
+                    b.Property<long>("FixedMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("GrossMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("ImportBatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Marketplace")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)");
+
+                    b.Property<string>("Merchant")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)");
+
+                    b.Property<string>("OrderKey")
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("OriginalValues")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<long>("OtherMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("ProcessingMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("RefundMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("RefundMode")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int>("Row")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SettlementKey")
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("SourceReference")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId", "ImportBatchId", "Source");
+
+                    b.HasIndex("OrganizationId", "BankAccountId", "Currency", "BankSource");
+
+                    b.HasIndex("OrganizationId", "Marketplace", "Merchant", "OrderKey");
+
+                    b.HasIndex("OrganizationId", "Marketplace", "Merchant", "SettlementKey");
+
+                    b.HasIndex("OrganizationId", "Marketplace", "Merchant", "Kind", "Key")
+                        .IsUnique();
+
+                    b.ToTable("MarketplaceRecords", null, t =>
+                        {
+                            t.HasTrigger("MarketplaceRefundCapacity");
+
+                            t.HasCheckConstraint("CK_MarketplaceRecord_Scope", "\"Currency\" = 'TRY' AND \"Source\" = 'marketplace-csv-v1' AND \"Row\" > 1\nAND \"Marketplace\" ~ '^[a-zA-Z0-9_-]{1,48}$' AND \"Merchant\" ~ '^[a-zA-Z0-9_-]{1,48}$'\nAND \"Key\" ~ '^[a-zA-Z0-9_-]{1,48}$'");
+
+                            t.HasCheckConstraint("CK_MarketplaceRecord_Type", "\"GrossMinor\" >= 0 AND \"CommissionMinor\" >= 0 AND \"ProcessingMinor\" >= 0\nAND \"FixedMinor\" >= 0 AND \"RefundMinor\" >= 0 AND \"OtherMinor\" >= 0\nAND (\"BookingDate\" IS NULL OR \"BookingDate\" >= \"EventDate\")\nAND ((\"Kind\" = 'Order' AND \"OrderKey\" IS NULL AND \"SettlementKey\" IS NOT NULL AND \"AmountMinor\" > 0\n      AND \"RefundMode\" IS NULL AND \"BankAccountId\" IS NULL AND \"BankSource\" IS NULL AND \"BookingDate\" IS NULL)\n  OR (\"Kind\" = 'Settlement' AND \"OrderKey\" IS NULL AND \"SettlementKey\" IS NULL\n      AND \"RefundMode\" IS NULL AND \"BankAccountId\" IS NOT NULL AND \"BankSource\" IS NOT NULL)\n  OR (\"Kind\" = 'Refund' AND \"OrderKey\" IS NOT NULL AND \"AmountMinor\" > 0 AND \"BookingDate\" IS NULL\n      AND ((\"RefundMode\" = 'Settlement' AND \"SettlementKey\" IS NOT NULL AND \"BankAccountId\" IS NULL AND \"BankSource\" IS NULL)\n        OR (\"RefundMode\" = 'Cash' AND \"SettlementKey\" IS NULL AND \"BankAccountId\" IS NOT NULL AND \"BankSource\" IS NOT NULL))\n      AND \"RefundMode\" IS NOT NULL))");
                         });
                 });
 
@@ -1203,6 +1543,98 @@ namespace LedgerLens.Infrastructure.Persistence.Migrations
                         .HasForeignKey("LedgerLens.Infrastructure.Ingestion.ImportedFile", "ImportBatchId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Marketplace.FinancialRuleDraft", b =>
+                {
+                    b.HasOne("LedgerLens.Infrastructure.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LedgerLens.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LedgerLens.Infrastructure.Marketplace.FinancialRuleDraft", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "Marketplace", "Kind", "SupersedesId")
+                        .HasPrincipalKey("OrganizationId", "Marketplace", "Kind", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Marketplace.FinancialRulePublication", b =>
+                {
+                    b.HasOne("LedgerLens.Infrastructure.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("PublishedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LedgerLens.Infrastructure.Marketplace.FinancialRuleDraft", null)
+                        .WithOne()
+                        .HasForeignKey("LedgerLens.Infrastructure.Marketplace.FinancialRulePublication", "OrganizationId", "Marketplace", "Kind", "DraftId")
+                        .HasPrincipalKey("LedgerLens.Infrastructure.Marketplace.FinancialRuleDraft", "OrganizationId", "Marketplace", "Kind", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Marketplace.MarketplaceBankDecision", b =>
+                {
+                    b.HasOne("LedgerLens.Infrastructure.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LedgerLens.Infrastructure.Marketplace.MarketplaceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "RecordId", "Currency")
+                        .HasPrincipalKey("OrganizationId", "Id", "Currency")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LedgerLens.Infrastructure.Reconciliation.ReconciliationRun", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "RunId", "BankAccountId")
+                        .HasPrincipalKey("OrganizationId", "Id", "BankAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("LedgerLens.Domain.BankTransaction", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "BankTransactionId", "BankAccountId", "Currency")
+                        .HasPrincipalKey("OrganizationId", "Id", "BankAccountId", "Currency")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Marketplace.MarketplaceCalculation", b =>
+                {
+                    b.HasOne("LedgerLens.Infrastructure.Reconciliation.ReconciliationRun", null)
+                        .WithOne()
+                        .HasForeignKey("LedgerLens.Infrastructure.Marketplace.MarketplaceCalculation", "OrganizationId", "RunId", "BankAccountId")
+                        .HasPrincipalKey("LedgerLens.Infrastructure.Reconciliation.ReconciliationRun", "OrganizationId", "Id", "BankAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Marketplace.MarketplaceRecord", b =>
+                {
+                    b.HasOne("LedgerLens.Domain.ImportBatch", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "ImportBatchId", "Source")
+                        .HasPrincipalKey("OrganizationId", "Id", "Source")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LedgerLens.Domain.BankAccount", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "BankAccountId", "Currency", "BankSource")
+                        .HasPrincipalKey("OrganizationId", "Id", "Currency", "Source")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("LedgerLens.Infrastructure.OrganizationMembership", b =>

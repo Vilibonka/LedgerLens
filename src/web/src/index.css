@@ -396,3 +396,44 @@ input:focus-visible, select:focus-visible, button:focus-visible {
 }
 .allocation-review { margin: 0.75rem 1rem; }
 .allocation-review > summary { color: var(--teal); cursor: pointer; font-weight: 600; }
+
+.marketplace-form {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+  margin-block: 1rem;
+  min-width: 0;
+}
+
+.marketplace-form code {
+  overflow-wrap: anywhere;
+}
+
+.marketplace-fields {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+}
+
+.marketplace-form label {
+  display: grid;
+  align-content: start;
+  gap: .35rem;
+}
+
+.marketplace-form label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+}
+
+.marketplace-form input:not([type="checkbox"]), .marketplace-form select {
+  width: 100%;
+}
+
+.marketplace-form button {
+  justify-self: start;
+}
+
+.marketplace-form .source-details > div {
+  display: contents;
+}

@@ -144,7 +144,8 @@ internal static class ReconciliationEndpoints
             return Results.NotFound();
 
         var runs = await db.ReconciliationRuns.AsNoTracking()
-            .Where(value => value.OrganizationId == organizationId && (accountId == null || value.BankAccountId == accountId))
+            .Where(value => value.OrganizationId == organizationId && (accountId == null || value.BankAccountId == accountId)
+                && !db.MarketplaceCalculations.Any(scope => scope.RunId == value.Id))
             .OrderByDescending(value => value.CompletedAt).ThenBy(value => value.Id).Page(offset, limit).ToListAsync(ct);
         return Results.Ok(runs.Select(Describe));
     }
@@ -188,7 +189,7 @@ internal static class ReconciliationEndpoints
     private static Task<StoredEvidence?> EvidenceAsync(LedgerLensDbContext db, Guid organizationId, Guid runId, CancellationToken ct) =>
         (from run in db.ReconciliationRuns.AsNoTracking()
          join evidence in db.ReconciliationRunEvidence.AsNoTracking() on run.Id equals evidence.RunId
-         where run.OrganizationId == organizationId && run.Id == runId
+         where run.OrganizationId == organizationId && run.Id == runId && !db.MarketplaceCalculations.Any(scope => scope.RunId == run.Id)
          select new StoredEvidence(run, evidence)).SingleOrDefaultAsync(ct);
 
     private static object Describe(ReconciliationRun run) => new

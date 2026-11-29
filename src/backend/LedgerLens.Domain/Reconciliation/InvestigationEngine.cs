@@ -7,7 +7,10 @@ public enum CandidateStrategy { ExactReference, NormalizedReference, Corroborate
 public enum DiscrepancyKind
 {
     MissingPayment, Underpayment, Overpayment, SuspectedDuplicatePayment, UnmatchedBankTransaction,
-    AmbiguousMatch, ConflictingEvidence, UnexplainedDifference, AllocationReview
+    AmbiguousMatch, ConflictingEvidence, UnexplainedDifference, AllocationReview,
+    MissingSettlement, MissingOrIncorrectRule, GrossMismatch, IncorrectCommission, IncorrectProcessingFee,
+    IncorrectTransactionFee, RefundMismatch, UnexpectedDeduction, UnexplainedResidual, UnderpaidSettlement,
+    OverpaidSettlement, SettlementUnresolved, SettlementBankEvidence
 }
 public enum InvestigationStatus { Open, EvidenceRequested, Resolved }
 public enum ReviewAction { RequestEvidence, ConfirmCandidate, RejectCandidate, Allocate, Reverse, Resolve, Reopen }

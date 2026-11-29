@@ -38,7 +38,7 @@ public static class ImportStorage
             {
                 table.HasCheckConstraint("CK_Preview_Payload",
                     """("BatchId" IS NULL AND octet_length("Content") BETWEEN 1 AND 5242880 AND "Content" IS NOT NULL) OR ("BatchId" IS NOT NULL AND "Content" IS NULL)""");
-                table.HasCheckConstraint("CK_Preview_Format", "\"Format\" IN (1, 2)");
+                table.HasCheckConstraint("CK_Preview_Format", "\"Format\" IN (1, 2, 3)");
             });
             entity.Property(value => value.Source).HasMaxLength(64);
             entity.Property(value => value.Sha256).HasMaxLength(64);
@@ -54,7 +54,7 @@ public static class ImportStorage
             entity.ToTable("ImportedFiles", table =>
             {
                 table.HasCheckConstraint("CK_ImportedFile_Size", """octet_length("Content") BETWEEN 1 AND 5242880""");
-                table.HasCheckConstraint("CK_ImportedFile_Format", "\"Format\" IN (1, 2)");
+                table.HasCheckConstraint("CK_ImportedFile_Format", "\"Format\" IN (1, 2, 3)");
             });
             entity.HasKey(value => value.ImportBatchId);
             entity.Property(value => value.ImportBatchId).ValueGeneratedNever();

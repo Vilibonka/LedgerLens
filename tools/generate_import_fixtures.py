@@ -1,4 +1,4 @@
-"""Generate deterministic synthetic LedgerLens M3 evidence files."""
+"""Generate deterministic synthetic LedgerLens evidence files."""
 
 import argparse
 import csv
@@ -174,14 +174,70 @@ def generate_investigation(seed):
     return files
 
 
+def generate_marketplace(seed):
+    market, merchant = "synthetic-market", f"seller-{seed}"
+    headers = ("Type;Marketplace;Merchant;Id;OrderId;SettlementId;EventDate;BookingDate;Currency;"
+               "Amount;Gross;Commission;ProcessingFee;TransactionFee;Refund;OtherDeduction;RefundMode;"
+               "BankSource;BankAccount;SourceReference").split(";")
+
+    def row(kind, group, event, amount, **fields):
+        entry = dict(Type=kind, Marketplace=market, Merchant=merchant, Id=group, EventDate=event,
+                     Currency="TRY", Amount=turkish_amount(amount), SourceReference=f"synthetic-{kind.lower()}-{group}")
+        entry.update(fields)
+        return [entry.get(column, "") for column in headers]
+
+    def settlement(group, day, net, gross, commission, processing, refund=0):
+        return row("Settlement", group, day, net, BookingDate=day, Gross=turkish_amount(gross),
+                   Commission=turkish_amount(commission), ProcessingFee=turkish_amount(processing),
+                   TransactionFee="0,00", Refund=turkish_amount(refund), OtherDeduction="0,00",
+                   BankSource=SOURCE, BankAccount=ACCOUNT)
+
+    def csv_content(rows):
+        target = io.StringIO(newline="")
+        writer = csv.writer(target, delimiter=";", lineterminator="\n")
+        writer.writerow(headers)
+        writer.writerows(rows)
+        return target.getvalue().encode("utf-8")
+
+    records = [
+        row("Order", "original-a", "2026-11-14", 600_000, SettlementId="historical"),
+        row("Order", "original-b", "2026-11-14", 400_000, SettlementId="historical"),
+        settlement("historical", "2026-11-16", 810_000, 1_000_000, 160_000, 10_000),
+        row("Order", "boundary-order", "2026-11-15", 1_000_000, SettlementId="boundary"),
+        settlement("boundary", "2026-11-16", 840_000, 1_000_000, 150_000, 10_000),
+        row("Order", "partial-order", "2026-11-08", 1_000_000, SettlementId="partial"),
+        row("Refund", "partial-refund", "2026-11-09", 200_000, OrderId="partial-order", SettlementId="partial", RefundMode="Settlement"),
+        settlement("partial", "2026-11-10", 696_000, 1_000_000, 96_000, 8_000, 200_000),
+        row("Order", "full-order", "2026-11-08", 130_000, SettlementId="full"),
+        row("Refund", "full-refund", "2026-11-09", 130_000, OrderId="full-order", SettlementId="full", RefundMode="Settlement"),
+        settlement("full", "2026-11-10", 0, 130_000, 0, 0, 130_000),
+        row("Refund", "later-refund", "2026-11-21", 20_000, OrderId="partial-order", SettlementId="later-adjustment", RefundMode="Settlement"),
+        settlement("later-adjustment", "2026-11-22", -20_000, 0, 0, 0, 20_000),
+        row("Refund", "cash-refund", "2026-11-18", 15_000, OrderId="original-a", RefundMode="Cash", BankSource=SOURCE, BankAccount=ACCOUNT),
+    ]
+    bank = [
+        [ACCOUNT, "market-deposit", "2026-11-16", "8.100,00", "TRY", f"MKT/{market}/{merchant}/historical", merchant, "Synthetic deposit"],
+        [ACCOUNT, "cash-debit", "2026-11-19", "-150,00", "TRY", f"REF/{market}/{merchant}/cash-refund", merchant, "Synthetic cash refund"],
+        [ACCOUNT, "conflicting-boundary", "2026-11-16", "8.400,00", "TRY", f"MKT/{market}/{merchant}/boundary", "other-merchant",
+         "Contradictory synthetic evidence"],
+    ]
+    return {
+        "marketplace.csv": csv_content(records),
+        "marketplace-duplicate-refund.csv": csv_content([records[6]]),
+        "marketplace-late-order.csv": csv_content([row("Order", "late-order", "2026-11-06", 50_000, SettlementId="missing")]),
+        "marketplace-bank.csv": bank_csv(bank, bom=True),
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--suite", choices=["ingestion", "reconciliation", "investigation"], default="ingestion")
+    parser.add_argument("--suite", choices=["ingestion", "reconciliation", "investigation", "marketplace"], default="ingestion")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", type=Path, required=True)
     arguments = parser.parse_args()
     arguments.output.mkdir(parents=True, exist_ok=True)
-    generator = {"ingestion": generate, "reconciliation": generate_reconciliation, "investigation": generate_investigation}[arguments.suite]
+    generator = {"ingestion": generate, "reconciliation": generate_reconciliation, "investigation": generate_investigation,
+                 "marketplace": generate_marketplace}[arguments.suite]
     files = generator(arguments.seed)
     if any((arguments.output / name).exists() for name in files):
         parser.error("Choose an output directory without existing fixture files.")

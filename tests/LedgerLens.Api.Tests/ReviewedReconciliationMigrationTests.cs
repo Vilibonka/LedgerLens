@@ -16,6 +16,7 @@ namespace LedgerLens.Api.Tests;
 [Trait("Category", "PostgreSQL")]
 public sealed class ReviewedReconciliationMigrationTests
 {
+    private const string M5 = "20261129194911_ReviewedReconciliationM5";
     private const string M4 = "20261129190603_DeterministicReconciliationM4";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -92,8 +93,8 @@ public sealed class ReviewedReconciliationMigrationTests
                 await seed.CommitAsync(Ct);
             }
 
-            await migrator.Database.MigrateAsync(Ct);
-            Assert.EndsWith("ReviewedReconciliationM5", (await migrator.Database.GetAppliedMigrationsAsync(Ct)).Last());
+            await migrator.GetService<IMigrator>().MigrateAsync(M5, Ct);
+            Assert.Equal(M5, (await migrator.Database.GetAppliedMigrationsAsync(Ct)).Last());
             var postings = await db.ReconciliationAllocations.AsNoTracking().OrderBy(value => value.AmountMinor).ToArrayAsync(Ct);
             Assert.Equal([2_000L, 3_000L], postings.Select(value => value.AmountMinor));
             Assert.All(postings, value =>
@@ -111,6 +112,57 @@ public sealed class ReviewedReconciliationMigrationTests
             var historical = await db.ReconciliationRunEvidence.AsNoTracking().SingleAsync(Ct);
             Assert.Equal(originalSnapshot, historical.Snapshot);
             Assert.Equal(originalOutcome, historical.Outcome);
+
+            var reviewerIdentity = await app.CreateUserAsync();
+            await GrantAsync(app, fixture.OrganizationId, reviewerIdentity.User.Id, OrganizationRole.Reviewer);
+            var audit = new InvestigationCase
+            {
+                OrganizationId = fixture.OrganizationId, BankAccountId = bank.Id, Kind = DiscrepancyKind.AllocationReview,
+                ConditionKey = "synthetic-retained-review", OpenedAt = now, ObservedAt = now, LatestRunId = run.Id, Version = 1
+            };
+            var observation = new InvestigationObservation
+            {
+                OrganizationId = fixture.OrganizationId, BankAccountId = bank.Id, CaseId = audit.Id, RunId = run.Id,
+                ObservedAt = now, AlgorithmVersion = InvestigationEngine.Version,
+                Evidence = ReconciliationEvidence.Serialize(new Discrepancy(DiscrepancyKind.AllocationReview, audit.ConditionKey,
+                    paymentB, invoice.Id, [], 2_000, 2_000, 0, ["Original source"], [], [], null, 0, []))
+            };
+            var decision = new InvestigationDecision
+            {
+                OrganizationId = fixture.OrganizationId, BankAccountId = bank.Id, CaseId = audit.Id, RunId = run.Id,
+                ActorId = reviewerIdentity.User.Id, RequestId = Guid.NewGuid(), IntentFingerprint = new string('0', 64),
+                Action = ReviewAction.Reverse, BeforeStatus = InvestigationStatus.Open, AfterStatus = InvestigationStatus.Open,
+                CaseVersion = 1, FinancialRevision = 1, DecidedAt = DateTimeOffset.UtcNow, Reason = "Synthetic correction before M6 upgrade.",
+                Details = """{"candidateInvoiceId":null,"postings":[],"reversal":null}"""
+            };
+            var reversal = new AllocationReversal
+            {
+                OrganizationId = fixture.OrganizationId, BankAccountId = bank.Id, AllocationId = postings[0].Id,
+                ReviewDecisionId = decision.Id, AmountMinor = 500
+            };
+            await using (var nativeM5 = await db.Database.BeginTransactionAsync(Ct))
+            {
+                db.AddRange(audit, observation, decision, reversal);
+                db.AuditEvents.Add(new()
+                {
+                    OrganizationId = fixture.OrganizationId, ActorId = reviewerIdentity.User.Id, ResourceId = decision.Id,
+                    Action = "investigation.reverse", CorrelationId = "synthetic-native-m5-upgrade", OccurredAt = decision.DecidedAt
+                });
+                await db.SaveChangesAsync(Ct);
+                await FinancialRevision.AdvanceAsync(db, fixture.OrganizationId, Ct);
+                await nativeM5.CommitAsync(Ct);
+            }
+            await migrator.Database.MigrateAsync(Ct);
+            Assert.EndsWith("TemporalMarketplaceM6", (await migrator.Database.GetAppliedMigrationsAsync(Ct)).Last());
+            Assert.Equal(500, (await db.AllocationReversals.AsNoTracking().SingleAsync(Ct)).AmountMinor);
+            Assert.Equal(decision.Id, (await db.InvestigationDecisions.AsNoTracking().SingleAsync(Ct)).Id);
+            Assert.Equal(observation.Evidence, (await db.InvestigationObservations.AsNoTracking().SingleAsync(Ct)).Evidence);
+            Assert.Equal(5_500, (await db.InvoiceBalances.AsNoTracking().SingleAsync(Ct)).RemainingMinor);
+            Assert.Equal(500, (await db.PaymentBalances.AsNoTracking().SingleAsync(value => value.BankTransactionId == paymentB, Ct)).RemainingMinor);
+            Assert.Equal(2, await FinancialRevision.ReadAsync(db, fixture.OrganizationId, Ct));
+            Assert.Equal(1, await db.Invoices.CountAsync(Ct));
+            Assert.Equal(2, await db.BankTransactions.CountAsync(Ct));
+            Assert.True(await db.AuditEvents.AnyAsync(value => value.ResourceId == decision.Id, Ct));
 
             using var analyst = app.CreateBrowser();
             await PostgreSqlApplication.SignInAsync(analyst, fixture.Finance);

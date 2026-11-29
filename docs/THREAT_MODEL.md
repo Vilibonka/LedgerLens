@@ -37,6 +37,10 @@ The test and demonstration boundary is an authorized local LedgerLens instance u
 - The runtime role can append observations, decisions, allocation and reversal entries. It can update only the case projection columns. Protected balance triggers verify bank credit, source links and both aggregate caps, and reverse no more than the original allocation. A posted, reversed or contested payment remains subject to reviewed eligibility.
 - Observations, decisions and the original automatic results remain available for audit. Pending locks and stale decisions return a conflict. A deferred persistence failure rolls back the ledger, balances, audit and revision. [Investigation workflow](INVESTIGATIONS.md)
 
+## M6 marketplace controls
+
+The marketplace parser shares import size, record count, CSRF and preview ownership controls. Scoped identities, registered accounts, cumulative refund caps and atomic confirmation prevent conflicting source records from posting. Published terms are append-only. PostgreSQL rejects overlapping intervals and protects the effective projection. Review decisions require an authorized Reviewer, independent evidence, a reason, a current revision and a unique action key. Deposits use the shared protected invoice-reconciliation payment capacity. Replay and counterfactual requests are bounded and read-only. See [marketplace authorization and verification](TEMPORAL_FINANCIAL_RULES.md).
+
 ## Evidence and milestones
 
 M1 starts dependency auditing and secret scanning, uses loopback bindings, and tests limited health responses. M2 through M8 add security regression tests as each trust boundary is implemented. M9 includes OWASP ZAP baseline and authenticated DAST, controlled manual penetration testing, project-specific Semgrep rules where they add coverage, manual secure code review, and SCA/SBOM. Use the authorized local application with synthetic roles and records.

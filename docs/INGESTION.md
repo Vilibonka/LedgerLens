@@ -45,3 +45,19 @@ python3 tools/generate_import_fixtures.py --seed 42 --output /tmp/ledgerlens-fix
 ```
 
 Register source `demo-bank` and bank account key `synthetic-try` as an Administrator. Use a Finance Analyst session for upload and confirmation. See the [README](../README.md#try-financial-ingestion) for provisioning and verification. The [independent expected results](../tests/fixtures/imports/expected.json) define the fixture import outcomes. Run `python3 tests/smoke/imports.py` against disposable local Compose to verify them through the actual application. Add `--browser` after installing the local Playwright Chromium shell.
+
+## Synthetic marketplace CSV v1
+
+Choose `marketplace-csv-v1` and send `text/csv`. The existing preview and confirmation workflow retains the original bytes, source hash, batch and row, as well as the original lexical values. The format uses UTF-8, semicolons, ISO dates and TRY amounts with a decimal comma. Marketplace, merchant and source record keys accept up to 48 ASCII letters, digits, underscores or hyphens. The normalized identity is organization, marketplace, merchant, type and ID. Conflicting known identities are rejected and audited. The usual 5 MiB and 10,000-row limits apply.
+
+```text
+Type;Marketplace;Merchant;Id;OrderId;SettlementId;EventDate;BookingDate;Currency;Amount;Gross;Commission;ProcessingFee;TransactionFee;Refund;OtherDeduction;RefundMode;BankSource;BankAccount;SourceReference
+```
+
+| Type | Required fields in addition to type, marketplace, merchant, ID, event date, TRY and source reference |
+|---|---|
+| Order | Settlement ID and positive gross in `Amount`. The event date is the sale date. |
+| Settlement | Signed net in `Amount`, the six separately reported nonnegative components, and registered bank source and account keys. Booking date is optional and cannot precede settlement date. |
+| Refund | Original order ID, positive amount and mode. `Settlement` requires the target settlement ID. `Cash` requires registered bank source and account keys. The event date is the refund date. |
+
+Leave inapplicable fields empty. Orders may precede the settlement import. A refund requires its original order already present or in the same batch. Confirming a file rechecks identities and combined refund capacity atomically. These files model the LedgerLens synthetic contract. See the [calculation and reconciliation rules](TEMPORAL_FINANCIAL_RULES.md).

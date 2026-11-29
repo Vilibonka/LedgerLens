@@ -286,7 +286,7 @@ internal static class InvestigationEndpoints
         string InvoiceBefore, string InvoiceAfter, Guid AllocationId);
     private sealed record DecisionDetails(Guid? CandidateInvoiceId, Posting[] Postings, Posting? Reversal);
     private sealed record LiveBalances(InvoiceInput[] Invoices, PaymentInput[] Payments);
-    private sealed record OriginalRun(Guid ActorId, DateOnly Cutoff, ReconciliationSnapshot Snapshot);
+    private sealed record OriginalRun(Guid ActorId, DateOnly Cutoff, ReconciliationSnapshot Snapshot, bool Marketplace);
 
     private static async Task<IResult> DecideAsync(Guid organizationId, Guid caseId, ReviewRequest request, HttpContext context,
         LedgerLensDbContext db, TimeProvider clock, CancellationToken ct)
@@ -330,7 +330,8 @@ internal static class InvestigationEndpoints
                 return Results.Problem(title: "A different reviewer must decide work prepared by this user.", statusCode: 403);
 
             if (!TryTransition(investigation.Status, action, out var next)
-                || (investigation.Kind == DiscrepancyKind.AllocationReview && action is ReviewAction.Allocate or ReviewAction.ConfirmCandidate))
+                || (investigation.Kind == DiscrepancyKind.AllocationReview && action is ReviewAction.Allocate or ReviewAction.ConfirmCandidate)
+                || (original.Marketplace && action is not (ReviewAction.RequestEvidence or ReviewAction.Resolve or ReviewAction.Reopen)))
                 return Conflict("This action is unavailable in the current state.", "invalid-transition");
 
             var observation = await InvestigationQueries.ObservationAsync(db, investigation, request.RunId, ct);
@@ -541,8 +542,12 @@ internal static class InvestigationEndpoints
                               join evidence in db.ReconciliationRunEvidence.AsNoTracking() on run.Id equals evidence.RunId
                               where run.OrganizationId == investigation.OrganizationId && run.BankAccountId == investigation.BankAccountId
                                 && run.Id == runId
-                              select new { run.ActorId, run.Cutoff, evidence.Snapshot }).SingleAsync(ct);
-        return new(original.ActorId, original.Cutoff, ReconciliationEvidence.Deserialize<ReconciliationSnapshot>(original.Snapshot));
+                              select new { run.ActorId, run.Cutoff, evidence.Snapshot,
+                                  Marketplace = db.MarketplaceCalculations.Any(scope => scope.RunId == run.Id) }).SingleAsync(ct);
+        var snapshot = original.Marketplace
+            ? new ReconciliationSnapshot(investigation.OrganizationId, investigation.BankAccountId, "", original.Cutoff, [], [])
+            : ReconciliationEvidence.Deserialize<ReconciliationSnapshot>(original.Snapshot);
+        return new(original.ActorId, original.Cutoff, snapshot, original.Marketplace);
     }
 
     private static async Task<LiveBalances> LiveBalancesAsync(LedgerLensDbContext db, ReconciliationSnapshot snapshot,

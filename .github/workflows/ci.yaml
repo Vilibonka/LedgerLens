@@ -94,6 +94,12 @@ jobs:
           docker compose up -d --wait
           python3 tests/smoke/investigation.py
 
+      - name: Verify M6 marketplace Chromium workflow against PostgreSQL
+        run: |
+          docker compose restart app
+          docker compose up -d --wait
+          python3 tests/smoke/marketplace.py
+
       - name: Verify identity and financial persistence against PostgreSQL
         env:
           LEDGERLENS_TEST_CONNECTION: "Host=127.0.0.1;Port=5433;Database=ledgerlens;Username=ledgerlens_runtime;Password=${{ env.LEDGERLENS_RUNTIME_PASSWORD }};Timeout=5"

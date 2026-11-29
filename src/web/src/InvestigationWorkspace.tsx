@@ -49,6 +49,9 @@ interface Account { id: string; displayName: string }
 const classifications = [
   "MissingPayment", "Underpayment", "Overpayment", "SuspectedDuplicatePayment",
   "UnmatchedBankTransaction", "AmbiguousMatch", "ConflictingEvidence", "UnexplainedDifference", "AllocationReview",
+  "MissingSettlement", "MissingOrIncorrectRule", "GrossMismatch", "IncorrectCommission", "IncorrectProcessingFee",
+  "IncorrectTransactionFee", "RefundMismatch", "UnexpectedDeduction", "UnexplainedResidual", "UnderpaidSettlement",
+  "OverpaidSettlement", "SettlementUnresolved", "SettlementBankEvidence",
 ]
 const pageSize = 20
 const label = (value: string) => value.replace(/([a-z])([A-Z])/g, "$1 $2")
@@ -96,8 +99,8 @@ function EvidenceList({ title, items }: { title: string; items: string[] }) {
   return items.length > 0 && <div className="evidence-list"><h4>{title}</h4><ul>{items.map((item) => <li key={item}>{item}</li>)}</ul></div>
 }
 
-export default function InvestigationWorkspace({ organizationId, view, role, initialCaseId }: {
-  organizationId: string; view: InvestigationView; role: Role; initialCaseId?: string
+export default function InvestigationWorkspace({ organizationId, view, role, initialCaseId, openMarketplace }: {
+  organizationId: string; view: InvestigationView; role: Role; initialCaseId?: string; openMarketplace: (runId: string) => void
 }) {
   const scope = `/organizations/${organizationId}`
   const path = `${scope}/reconciliation/investigations`
@@ -117,7 +120,7 @@ export default function InvestigationWorkspace({ organizationId, view, role, ini
 
   return <main className="workspace finance-workspace investigations">
     <h1>{view === "matching-review" ? "Matching review" : "Discrepancies"}</h1>
-    {selected ? <InvestigationDetail key={selected} scope={scope} path={`${path}/${selected}`} role={role}
+    {selected ? <InvestigationDetail openMarketplace={openMarketplace} key={selected} scope={scope} path={`${path}/${selected}`} role={role}
       close={() => { setSelected(undefined); refresh(revision + 1) }} /> : <>
       <div className="financial-filters">
         <label>Bank account <select value={account} onChange={(event) => { setAccount(event.target.value); setPage(0) }}>
@@ -155,7 +158,7 @@ export default function InvestigationWorkspace({ organizationId, view, role, ini
   </main>
 }
 
-function InvestigationDetail({ path, scope, role, close }: { path: string; scope: string; role: Role; close: () => void }) {
+function InvestigationDetail({ path, scope, role, close, openMarketplace }: { path: string; scope: string; role: Role; close: () => void; openMarketplace: (runId: string) => void }) {
   const [observation, setObservation] = useState<string>()
   const [revision, setRevision] = useState(0)
   const [notice, setNotice] = useState("")
@@ -180,17 +183,19 @@ function InvestigationDetail({ path, scope, role, close }: { path: string; scope
       const active = current && investigation.status !== "Resolved"
       const canDecide = active && role === "Reviewer"
       const focusInvoice = evidence.invoiceId
-      const focusPayment = evidence.transactionId
+      const marketplace = detail.observationVersion.startsWith("marketplace-")
+      const focusPayment = marketplace ? null : evidence.transactionId
       return <>
         <section className="panel investigation-panel">
           <h2>{label(investigation.kind)}</h2>
           <p>{label(investigation.status)} · Cutoff {detail.cutoff} · {detail.observationVersion}</p>
-          <p className="field-note">Run {detail.runId}. The cutoff filters sources. Opening balances reflect allocations at capture time.</p>
+          {marketplace ? <Button onClick={() => openMarketplace(detail.runId)}>Open settlement calculation</Button>
+            : <p className="field-note">Run {detail.runId}. The cutoff filters sources. Opening balances reflect allocations at capture time.</p>}
           {!current && <p role="status">Historical observation. Open the current investigation to record a decision.</p>}
           <dl className="source-details">
             <dt>Expected</dt><dd>{money(evidence.expectedMinor)}</dd>
             <dt>Actual</dt><dd>{money(evidence.actualMinor)}</dd>
-            <dt>Difference (actual minus expected)</dt><dd>{money(evidence.differenceMinor)}</dd>
+            <dt>{marketplace ? "Signed impact" : "Difference (actual minus expected)"}</dt><dd>{money(evidence.differenceMinor)}</dd>
             {focusInvoice && !focusPayment && <><dt>Due status at cutoff</dt><dd>{evidence.overdue === null ? "Due date unknown"
               : evidence.overdue ? "Overdue" : "Due date has not passed"}</dd></>}
           </dl>

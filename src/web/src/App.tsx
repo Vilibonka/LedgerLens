@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react"
 import { Button } from "@/components/ui/button"
 import FinancialWorkspace, { type FinancialView } from "./FinancialWorkspace"
 import InvestigationWorkspace, { type InvestigationView } from "./InvestigationWorkspace"
+import MarketplaceWorkspace, { FinancialRulesWorkspace } from "./MarketplaceWorkspace"
 import ImportWorkspace from "./ImportWorkspace"
 import ReconciliationWorkspace from "./ReconciliationWorkspace"
 import OrganizationDetails, { type OrganizationView } from "./OrganizationView"
@@ -63,7 +64,8 @@ function Login({ onLogin }: { onLogin: () => Promise<void> }) {
 export default function App() {
   const [session, setSession] = useState<Session>({ kind: "loading" })
   const [organizationId, setOrganizationId] = useState<string | null>(null)
-  const [view, setView] = useState<"workspace" | OrganizationView | FinancialView | InvestigationView | "upload" | "reconciliation">("workspace")
+  const [marketplaceRun, setMarketplaceRun] = useState<string>()
+  const [view, setView] = useState<"workspace" | OrganizationView | FinancialView | InvestigationView | "upload" | "reconciliation" | "marketplace" | "financial-rules">("workspace")
   const [investigationId, setInvestigationId] = useState<string>()
   const [publicStatus, setPublicStatus] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
@@ -167,11 +169,15 @@ export default function App() {
               </div>
             )}
             <nav aria-label="Workspace">
-              <button type="button" aria-current={detailView === null && !financialView && !canUpload && !reconciliationView && !investigationView ? "page" : undefined}
+              <button type="button" aria-current={detailView === null && !financialView && !canUpload && !reconciliationView && !investigationView && view !== "marketplace" && view !== "financial-rules" ? "page" : undefined}
                 onClick={() => setView("workspace")}>Workspace</button>
               {selected?.role === "FinanceAnalyst" &&
                 <button type="button" aria-current={canUpload ? "page" : undefined} onClick={() => setView("upload")}>Data imports</button>}
+              {selected && <button type="button" aria-current={view === "financial-rules" ? "page" : undefined}
+                onClick={() => setView("financial-rules")}>Financial rules</button>}
               {canReadFinancial && <>
+                <button type="button" aria-current={view === "marketplace" ? "page" : undefined}
+                  onClick={() => { setMarketplaceRun(undefined); setView("marketplace") }}>Marketplace</button>
                 <button type="button" aria-current={reconciliationView ? "page" : undefined} onClick={() => setView("reconciliation")}>Reconciliation</button>
                 <button type="button" aria-current={investigationView === "matching-review" ? "page" : undefined}
                   onClick={() => { setInvestigationId(undefined); setView("matching-review") }}>Matching review</button>
@@ -190,7 +196,12 @@ export default function App() {
             </nav>
           </div>
           {!selected && <p className="session-error" role="status">No organization access has been assigned.</p>}
-          {selected && detailView
+          {selected && view === "financial-rules"
+            ? <FinancialRulesWorkspace key={selected.id} organizationId={selected.id} role={selected.role} />
+            : selected && canReadFinancial && view === "marketplace"
+              ? <MarketplaceWorkspace key={`${selected.id}/${marketplaceRun ?? ""}`} organizationId={selected.id}
+                  role={selected.role} initialRunId={marketplaceRun} />
+              : selected && detailView
             ? <OrganizationDetails key={`${selected.id}/${detailView}`} organizationId={selected.id}
                 view={detailView} refreshAccess={() => void refreshAccess()} />
             : selected && canUpload
@@ -203,7 +214,8 @@ export default function App() {
                       openInvestigation={(caseId) => { setInvestigationId(caseId); setView("discrepancies") }} />
                   : selected && investigationView
                     ? <InvestigationWorkspace key={`${selected.id}/${investigationView}/${investigationId ?? ""}`} organizationId={selected.id}
-                        view={investigationView} role={selected.role} initialCaseId={investigationId} />
+                        view={investigationView} role={selected.role} initialCaseId={investigationId}
+                        openMarketplace={(runId) => { setMarketplaceRun(runId); setView("marketplace") }} />
                     : <WorkspaceStatus />}
         </>
       )}

@@ -6,7 +6,20 @@ Verified on 2026-11-29.
 
 - **M0–M4** are approved. M4 is recorded at `ee53026`. Authentication, ingestion, tenant isolation, source retention, deterministic reconciliation and database readiness remain covered by regression tests.
 - **M5** is implemented and verified locally. Finance Analysts prepare investigations, Reviewers post and reverse reasoned allocations, and Auditors inspect sources and decision history. See [matching review and financial investigations](INVESTIGATIONS.md).
-- **M6** can build on the locally verified M5 baseline after separate approval. It covers historical reconstruction and marketplace rules.
+- **M6** is implemented and verified locally. Marketplace settlements use immutable temporal rules, traceable source components, reviewed bank and refund decisions, historical balances, deterministic replay and read-only scenarios. See the [marketplace contract and demo](TEMPORAL_FINANCIAL_RULES.md).
+
+## M6 verification
+
+| Check | Result |
+|---|---|
+| .NET Release test suites | 93 passed, 0 failed, 0 skipped. The total includes 55 unit/API tests and 38 real PostgreSQL tests, also run with separate category filters. M6 adds 8 unit cases and 6 PostgreSQL cases, and extends the existing migration test. |
+| PostgreSQL persistence and concurrency | Independent connections verified GiST overlap rejection, competing Reviewer deposit decisions and concurrent refund import confirmation, stale revisions, shared bank capacity, atomic rollback after a deferred audit error, and append-only rule permissions. Persisted balances showed that cash refunds leave original bank credits consumed. Cross-organization and role checks, CSRF, unknown request fields and the 2,000-record workload bound were exercised. |
+| Migration and history | A fresh Compose database applied all migrations through `20261129202720_TemporalMarketplaceM6`. A separate populated upgrade applied M5 and then M6, preserving original sources, run snapshots and hashes, postings, a native M5 reversal, review observation, decision, audit, and their balances. M4 replay still verified. M6 history independently reconstructed source visibility, posted balances and later restorations at distinct cutoffs. |
+| Playwright and golden evidence | Four Chromium journeys passed against the Compose application and PostgreSQL. M3 verified 17 import fixtures. M4 verified 15 payment decisions and 10 invoice balances. M5 verified reviewed splits, partial reversal and audit. M6 verified publication, marketplace ingestion, five payout scenarios, component attribution, deposit and cash confirmation, replay after supersession, a counterfactual, and unchanged balances and Auditor evidence. |
+| Build and security baseline | Locked .NET restore, Release build, EF pending-model check, `npm ci`, lint, TypeScript check, Vite build and `actionlint` passed. NuGet and npm listed no vulnerable dependencies. Gitleaks reported no findings in Git history or the worktree scan. |
+| Local Compose | Rootless Docker 29.10.1, Compose 5.8.1, Node 24.22.3 and PostgreSQL 18.7. The checked-in Dockerfile built with the temporary host networking override described below. PostgreSQL answered `SELECT 1`. Readiness returned 503 during database shutdown, liveness stayed 200, and readiness recovered to 200 after restart. |
+
+M6 covers the synthetic TRY contract. The bank decision supports one full credit per positive settlement. Business and recorded cutoffs use retained application evidence and event timestamps. Exact PostgreSQL commit visibility and history outside the retained ledger are outside that contract. The local Data Protection and Npgsql warnings described under M5 were also present. Hosted CI and deployment are outside local verification. The verified local baseline is ready for M7.
 
 ## M5 verification
 

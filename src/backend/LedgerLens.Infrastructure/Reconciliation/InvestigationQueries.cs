@@ -42,7 +42,8 @@ public static class InvestigationQueries
             db.InvestigationObservations.Add(new()
             {
                 OrganizationId = run.OrganizationId, BankAccountId = run.BankAccountId, CaseId = investigation.Id,
-                RunId = run.Id, ObservedAt = run.CompletedAt, AlgorithmVersion = InvestigationEngine.Version, Evidence = ReconciliationEvidence.Serialize(evidence)
+                RunId = run.Id, ObservedAt = run.CompletedAt,
+                AlgorithmVersion = run.AlgorithmVersion == LedgerLens.Domain.Marketplace.SettlementEngine.Version ? run.AlgorithmVersion : InvestigationEngine.Version, Evidence = ReconciliationEvidence.Serialize(evidence)
             });
         }
     }

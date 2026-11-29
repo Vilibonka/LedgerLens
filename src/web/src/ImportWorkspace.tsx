@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button"
 import { formatTry } from "./financialMoney"
 import { ApiError, api } from "./sessionApi"
 
-type Format = "ubl-tr-xml" | "bank-csv-v1"
+type Format = "ubl-tr-xml" | "bank-csv-v1" | "marketplace-csv-v1"
 
 interface PreviewRow {
   row: number
@@ -143,10 +143,13 @@ export default function ImportWorkspace({ organizationId, openHistory }: { organ
         }}>
           <option value="ubl-tr-xml">UBL-TR invoice XML</option>
           <option value="bank-csv-v1">Bank statement CSV v1</option>
+          <option value="marketplace-csv-v1">Synthetic marketplace CSV v1</option>
         </select>
         <p className="field-note">{format === "ubl-tr-xml"
           ? "One UBL 2.1 / TR1.2 TEMELFATURA SATIS invoice in TRY. Use up to 5 MiB."
-          : "UTF-8, semicolon-delimited, up to 10,000 rows and 5 MiB. Use TRY, decimal commas and ISO or dd.MM.yyyy dates."}</p>
+          : format === "marketplace-csv-v1"
+            ? "Synthetic Order, Settlement and Refund records in UTF-8. Use up to 10,000 rows and 5 MiB, TRY decimal commas and ISO dates."
+            : "UTF-8, semicolon-delimited, up to 10,000 rows and 5 MiB. Use TRY, decimal commas and ISO or dd.MM.yyyy dates."}</p>
         {format === "bank-csv-v1" && <>
           <p className="field-note csv-header">AccountId;TransactionId;BookingDate;Amount;Currency;Reference;[CounterpartyId];[Description]</p>
           <label htmlFor="import-source">Registered bank source</label>

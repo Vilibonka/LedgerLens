@@ -1,5 +1,6 @@
 using LedgerLens.Domain;
 using LedgerLens.Infrastructure.Ingestion;
+using LedgerLens.Infrastructure.Marketplace;
 using LedgerLens.Infrastructure.Reconciliation;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -29,6 +30,11 @@ public sealed class LedgerLensDbContext(DbContextOptions<LedgerLensDbContext> op
     public DbSet<InvestigationDecision> InvestigationDecisions => Set<InvestigationDecision>();
     public DbSet<InvoiceBalance> InvoiceBalances => Set<InvoiceBalance>();
     public DbSet<RejectedImportEvidence> RejectedImportEvidence => Set<RejectedImportEvidence>();
+    public DbSet<MarketplaceRecord> MarketplaceRecords => Set<MarketplaceRecord>();
+    public DbSet<FinancialRuleDraft> FinancialRuleDrafts => Set<FinancialRuleDraft>();
+    public DbSet<FinancialRulePublication> FinancialRulePublications => Set<FinancialRulePublication>();
+    public DbSet<MarketplaceCalculation> MarketplaceCalculations => Set<MarketplaceCalculation>();
+    public DbSet<MarketplaceBankDecision> MarketplaceBankDecisions => Set<MarketplaceBankDecision>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
 
     protected override void OnModelCreating(ModelBuilder model)
@@ -59,6 +65,7 @@ public sealed class LedgerLensDbContext(DbContextOptions<LedgerLensDbContext> op
 
         FinancialMapping.Configure(model);
         ImportStorage.Configure(model);
+        MarketplaceStorage.Configure(model);
         ReconciliationStorage.Configure(model);
         Reconciliation.RejectedImportEvidence.Configure(model);
     }

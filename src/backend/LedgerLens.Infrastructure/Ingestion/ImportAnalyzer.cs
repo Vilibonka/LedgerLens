@@ -20,6 +20,9 @@ public sealed class ImportAnalysis
     public InvoiceData? InvoiceToInsert { get; set; }
     public List<(BankRow Row, Guid AccountId)> TransactionsToInsert { get; } = [];
 
+    public HashSet<Guid> MarketplaceConflicts { get; } = [];
+    public List<(MarketplaceRow Row, Guid? AccountId)> MarketplaceToInsert { get; } = [];
+
     public ImportReport Report(string sha256, Guid? previewId = null, DateTimeOffset? expiresAt = null)
     {
         var accepted = Rows.Count(value => value.Status == ImportRowStatus.Accepted);
@@ -45,6 +48,8 @@ public sealed class ImportAnalyzer(LedgerLensDbContext database)
             await AnalyzeInvoiceAsync(result, invoice, organizationId, source, ct);
         if (parsed.Transactions.Count > 0)
             await AnalyzeBankAsync(result, parsed.Transactions, organizationId, source, ct);
+        if (parsed.Marketplace.Count > 0)
+            await MarketplaceImportAnalysis.AnalyzeAsync(database, result, parsed.Marketplace, organizationId, ct);
         return result;
     }
 

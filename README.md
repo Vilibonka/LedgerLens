@@ -1,6 +1,6 @@
 # LedgerLens
 
-LedgerLens is an open-source financial reconciliation and discrepancy investigation project for synthetic TRY data. The invoice-to-bank MVP supports source imports, deterministic reconciliation, evidence-based investigations, reviewed allocations and reversals, and auditor inspection. See the [current verification record](docs/PROGRESS.md) and the [approved plan](docs/PLAN.md).
+LedgerLens is an open-source financial reconciliation and discrepancy investigation project for synthetic TRY data. The invoice-to-bank MVP supports source imports, deterministic reconciliation, evidence-based investigations, reviewed allocations and reversals, and auditor inspection. M6 adds synthetic marketplace settlements, historical rule versions and replay. See the [current verification record](docs/PROGRESS.md) and the [approved plan](docs/PLAN.md).
 
 ## Run locally
 
@@ -110,6 +110,10 @@ python3 tests/smoke/investigation.py
 
 To prepare the same files for manual use, run `python3 tools/generate_import_fixtures.py --suite investigation --seed 42 --output /tmp/ledgerlens-investigation`. Register `demo-bank` with account key `synthetic-try`. Use a Finance Analyst account for the imports and choose cutoff `2026-11-30` for the run. Under **Matching review**, open the ambiguous payment and compare the two issuers. As Reviewer, allocate 60.00 TRY and 40.00 TRY to the two issuers. Under **Discrepancies**, use the 70.00 TRY missing-payment case to allocate the 30.00 TRY and 40.00 TRY installments. Sign in as Auditor to read original sources and decision history. Expected values are independently defined in the [golden fixture](tests/fixtures/investigation/expected.json). The workflow and permissions are documented in [investigations](docs/INVESTIGATIONS.md).
 
+## Marketplace demonstration
+
+Run `python3 tests/smoke/marketplace.py` against a disposable local Compose stack after installing the Chromium browser as shown below. See [marketplace rules and demo](docs/TEMPORAL_FINANCIAL_RULES.md#reproducible-local-demonstration) for the fixtures and historical contract.
+
 ## Verification
 
 ```sh
@@ -143,8 +147,14 @@ For a Chromium check of upload, preview, confirmation, and source inspection, in
 
 ```sh
 (cd src/web && npx --no-install playwright install chromium --only-shell)
-python3 tests/smoke/imports.py --browser
-python3 tests/smoke/reconciliation.py --browser
+for suite in imports reconciliation investigation marketplace; do
+  docker compose restart app
+  docker compose up -d --wait
+  case "$suite" in
+    imports|reconciliation) python3 "tests/smoke/$suite.py" --browser || break ;;
+    *) python3 "tests/smoke/$suite.py" || break ;;
+  esac
+done
 ```
 
 Run the smoke check and PostgreSQL tests against a disposable local Compose instance. Integration tests create synthetic rows that persist until the test database is retired. The populated-M4 upgrade test creates and drops its own temporary database using the local Compose owner connection. The smoke check queries PostgreSQL, verifies the served frontend, briefly stops the database to test the health contract, and restarts it. CI also uses [Gitleaks](https://github.com/gitleaks/gitleaks) to scan Git history and the checked-out files. To scan an uncommitted local worktree, copy only the files intended for Git into a temporary directory.
