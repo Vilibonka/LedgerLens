@@ -1,0 +1,35 @@
+{
+  "cutoff": "2026-11-30",
+  "bankAccount": "synthetic-try",
+  "bankSource": "demo-bank",
+  "allocations": 5,
+  "transactions": {
+    "full-600": ["Partial", "ExactReference", "60000", "0"],
+    "full-400": ["Matched", "ExactReference", "40000", "0"],
+    "paid-extra": ["Unresolved", "InvoiceAlreadyPaid", "0", "5000"],
+    "partial-500": ["Partial", "ExactReference", "50000", "0"],
+    "shared": ["Unresolved", "AmbiguousReference", "0", "30000"],
+    "conflict": ["Unresolved", "CounterpartyConflict", "0", "20000"],
+    "equal-left": ["Matched", "ExactReference", "12000", "0"],
+    "equal-right": ["Matched", "ExactReference", "12000", "0"],
+    "equal-unrelated": ["Unmatched", "MissingReference", "0", "12000"],
+    "excess": ["Unresolved", "ExcessPayment", "0", "12000"],
+    "repeat-a": ["Unresolved", "SuspectedRepeat", "0", "20000"],
+    "repeat-b": ["Unresolved", "SuspectedRepeat", "0", "20000"],
+    "before-issue": ["Unresolved", "InvoiceAfterPayment", "0", "15000"],
+    "outgoing": ["Excluded", "Outgoing", "0", "0"],
+    "unknown": ["Unmatched", "NoInvoice", "0", "1000"]
+  },
+  "invoiceRemainders": {
+    "full": "0",
+    "partial": "30000",
+    "shared-first": "30000",
+    "shared-second": "30000",
+    "conflict": "20000",
+    "equal-left": "0",
+    "equal-right": "0",
+    "excess": "10000",
+    "repeat": "40000",
+    "future": "15000"
+  }
+}

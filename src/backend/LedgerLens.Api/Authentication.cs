@@ -3,6 +3,7 @@ using System.Threading.RateLimiting;
 using LedgerLens.Infrastructure;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace LedgerLens.Api;
 
@@ -63,6 +64,11 @@ internal static class Authentication
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.AddConcurrencyLimiter("reconciliation", policy =>
+            {
+                policy.PermitLimit = 8;
+                policy.QueueLimit = 0;
+            });
             options.AddPolicy("imports", context => RateLimitPartition.GetConcurrencyLimiter(
                 context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "anonymous",
                 _ => new ConcurrencyLimiterOptions { PermitLimit = 2, QueueLimit = 0 }));

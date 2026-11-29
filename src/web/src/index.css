@@ -347,3 +347,10 @@ input:focus-visible, select:focus-visible, button:focus-visible {
 .source-details dt { font-weight: 600; }
 .source-details dd { overflow-wrap: anywhere; }
 .import-form h2 { font-weight: 650; }
+
+.recon-evidence { min-width: 8rem; }
+.recon-evidence[open] { min-width: 16rem; max-width: 25rem; }
+.recon-evidence summary { cursor: pointer; color: var(--teal); font-weight: 600; }
+.recon-evidence p, .recon-evidence ul { margin-top: 0.45rem; overflow-wrap: anywhere; }
+.recon-evidence ul { padding-inline-start: 1.1rem; list-style: disc; }
+.reconciliation .digest { max-width: none; }

@@ -122,6 +122,8 @@ namespace LedgerLens.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("OrganizationId", "BankAccountId", "BookingDate");
+
                     b.HasIndex("OrganizationId", "BankAccountId", "ExternalKey")
                         .IsUnique();
 
@@ -234,6 +236,8 @@ namespace LedgerLens.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId", "IssueDate");
 
                     b.HasIndex("OrganizationId", "SourceUuid")
                         .IsUnique();
@@ -541,6 +545,199 @@ namespace LedgerLens.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.InvoiceBalance", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("InvoiceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Currency")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<long>("OriginalMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("RemainingMinor")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("OrganizationId", "InvoiceId", "Currency");
+
+                    b.ToTable("InvoiceBalances", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_InvoiceBalance_Minor", " \"Currency\" = 'TRY' AND \"OriginalMinor\" > 0 AND \"RemainingMinor\" BETWEEN 0 AND \"OriginalMinor\" ");
+                        });
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.OrganizationFinanceState", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("OrganizationId");
+
+                    b.ToTable("OrganizationFinanceStates", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_FinanceState_Revision", "\"Revision\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.ReconciliationAllocation", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BankTransactionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("BankAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<long>("InvoiceAfter")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("InvoiceBefore")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("InvoiceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("OrganizationId", "BankTransactionId");
+
+                    b.HasIndex("OrganizationId", "InvoiceId", "Currency");
+
+                    b.HasIndex("OrganizationId", "RunId", "BankAccountId");
+
+                    b.HasIndex("OrganizationId", "BankTransactionId", "BankAccountId", "Currency");
+
+                    b.ToTable("ReconciliationAllocations", null, t =>
+                        {
+                            t.HasTrigger("TR_ReconciliationAllocation_Balance");
+
+                            t.HasCheckConstraint("CK_ReconciliationAllocation_Minor", " \"Currency\" = 'TRY' AND \"AmountMinor\" > 0 AND \"InvoiceBefore\" > 0 AND \"InvoiceAfter\" >= 0\n AND \"InvoiceBefore\" - \"AmountMinor\" = \"InvoiceAfter\"");
+                        });
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.ReconciliationRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AlgorithmVersion")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Allocations")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("BankAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ConfigurationFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("CorrelationId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateOnly>("Cutoff")
+                        .HasColumnType("date");
+
+                    b.Property<long>("FinancialRevision")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("InputFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ResultFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int>("Unresolved")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("OrganizationId", "BankAccountId");
+
+                    b.HasIndex("OrganizationId", "RequestId")
+                        .IsUnique();
+
+                    b.HasIndex("OrganizationId", "CompletedAt", "Id")
+                        .IsDescending(false, true, false);
+
+                    b.ToTable("ReconciliationRuns", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Run_Counts", " \"FinancialRevision\" >= 0 AND \"Allocations\" >= 0 AND \"Unresolved\" >= 0 ");
+
+                            t.HasCheckConstraint("CK_Run_Status", " \"Status\" = 'Completed' AND \"CompletedAt\" >= \"StartedAt\" ");
+                        });
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.ReconciliationRunEvidence", b =>
+                {
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Snapshot")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("RunId");
+
+                    b.ToTable("ReconciliationRunEvidence");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
                 {
                     b.Property<int>("Id")
@@ -714,6 +911,74 @@ namespace LedgerLens.Infrastructure.Persistence.Migrations
                     b.HasOne("LedgerLens.Infrastructure.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.InvoiceBalance", b =>
+                {
+                    b.HasOne("LedgerLens.Domain.Invoice", null)
+                        .WithOne()
+                        .HasForeignKey("LedgerLens.Infrastructure.Reconciliation.InvoiceBalance", "OrganizationId", "InvoiceId", "Currency")
+                        .HasPrincipalKey("LedgerLens.Domain.Invoice", "OrganizationId", "Id", "Currency")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.OrganizationFinanceState", b =>
+                {
+                    b.HasOne("LedgerLens.Domain.Organization", null)
+                        .WithOne()
+                        .HasForeignKey("LedgerLens.Infrastructure.Reconciliation.OrganizationFinanceState", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.ReconciliationAllocation", b =>
+                {
+                    b.HasOne("LedgerLens.Domain.Invoice", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "InvoiceId", "Currency")
+                        .HasPrincipalKey("OrganizationId", "Id", "Currency")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LedgerLens.Infrastructure.Reconciliation.ReconciliationRun", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "RunId", "BankAccountId")
+                        .HasPrincipalKey("OrganizationId", "Id", "BankAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LedgerLens.Domain.BankTransaction", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "BankTransactionId", "BankAccountId", "Currency")
+                        .HasPrincipalKey("OrganizationId", "Id", "BankAccountId", "Currency")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.ReconciliationRun", b =>
+                {
+                    b.HasOne("LedgerLens.Infrastructure.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LedgerLens.Domain.BankAccount", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "BankAccountId")
+                        .HasPrincipalKey("OrganizationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LedgerLens.Infrastructure.Reconciliation.ReconciliationRunEvidence", b =>
+                {
+                    b.HasOne("LedgerLens.Infrastructure.Reconciliation.ReconciliationRun", null)
+                        .WithOne()
+                        .HasForeignKey("LedgerLens.Infrastructure.Reconciliation.ReconciliationRunEvidence", "RunId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

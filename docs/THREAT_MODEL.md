@@ -25,6 +25,12 @@ The test and demonstration boundary is an authorized local LedgerLens instance u
 - Confirmation revalidates membership and record identities inside a serialized PostgreSQL transaction. Source evidence and audit entries commit atomically. Preview ownership applies to lookup and confirmation.
 - Confirmed originals are private attachment downloads, and expired previews are cleaned up. Raw CSV evidence can contain untrusted text and should be inspected as data. See [ingestion](INGESTION.md).
 
+## M4 reconciliation controls
+
+- The write route checks Finance Analyst membership, CSRF, the tenant's account and a strict request shape. It rechecks live membership after acquiring the organization lock. The endpoint applies a concurrency limit, and input and candidate limits bound resource use.
+- Reconciliation uses exact snapshot and balance evidence. Stale inputs are rejected, and PostgreSQL constraints prevent out-of-scope or repeated postings. A protected balance trigger enforces the aggregate cap.
+- Run history, evidence and allocations are append-only to the runtime. The read-only reproduction endpoint recomputes from saved evidence. Audit rows identify the actor, organization, correlation and saved run. See [matching algorithms](MATCHING_ALGORITHMS.md).
+
 ## Evidence and milestones
 
 M1 starts dependency auditing and secret scanning, uses loopback bindings, and tests limited health responses. M2 through M8 add security regression tests as each trust boundary is implemented. M9 includes OWASP ZAP baseline and authenticated DAST, controlled manual penetration testing, project-specific Semgrep rules where they add coverage, manual secure code review, and SCA/SBOM. Use the authorized local application with synthetic roles and records.

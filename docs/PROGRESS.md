@@ -4,26 +4,24 @@ Verified on 2026-11-29.
 
 ## Milestones
 
-- **M0 and M1** are approved and committed as `289c45a`. The modular monolith, status workspace, PostgreSQL readiness, Compose and CI baseline remain in place.
-- **M2** is approved and committed as `a0d280a`. Identity sessions, organization and role enforcement, scoped financial persistence, and append-only audit protections remain verified by the regression suite.
-- **M3** is implemented and verified locally. Finance Analysts can preview, validate, and confirm UBL-TR XML or bank CSV. Financial readers can inspect invoices and bank transactions, browse import history, and download authorized originals. UI amounts remain exact at signed bigint boundaries.
-- **M4** is the next approval gate. It covers deterministic allocation and reconciliation, which use the M3 source records as inputs.
+- **M0–M3** are approved. The latest preceding checkpoint is `28df29b`. The authentication, ingestion, tenant isolation, source retention and readiness paths remain covered by regression and browser checks.
+- **M4** is implemented and verified locally. Finance Analysts can reconcile one selected bank account through a business cutoff. Exact-reference results contain balances, allocations and unresolved evidence. Financial readers can inspect and reproduce saved runs. See the [matching contract](MATCHING_ALGORITHMS.md) for policy, API, transaction boundaries and limits.
+- **M5** is the next approval gate for discrepancy investigation and reviewed financial decisions.
 
-## M3 verification
+## M4 verification
 
 | Check | Result |
 |---|---|
-| Locked restore, Release build, and EF migration model check | Passed. Build reported zero warnings and errors. EF reported no pending model differences. |
-| `dotnet test LedgerLens.slnx --no-build --configuration Release` | 44 passed, 0 failed, 0 skipped. The 13 PostgreSQL tests cover existing M2 behavior and M3 identity, transaction, and organization constraints. |
-| Parser and upload safety | Validated the approved namespace and profile, exact cents, malformed XML and CSV, UTF-8/BOM, DTD and external resource denial, parser size and resource limits, wrong role, CSRF, cross-organization and preview ownership, expiry and cleanup, confirmation after a role change, and exact 5 MiB acceptance plus rejection one byte over the limit. |
-| Data integrity | PostgreSQL verified identical file reuse, semantic record duplicates, distinct equal-amount records, issuer and UUID scoping, stale preview conflicts, and concurrent confirmation. A deferred database error rolled back source data, receipt and audit together. An approved retry succeeded. |
-| Compose and health | Both M2 and M3 migrations applied on a fresh PostgreSQL 18.7 volume. Rebuild found the database current. During a database stop readiness returned 503 and liveness 200. Readiness returned 200 after restart. |
-| Synthetic pipeline | Repeated seed 42 generation was byte-identical. All 17 independently specified golden cases passed via HTTP against the application and PostgreSQL. Source downloads matched original bytes. |
-| Frontend | `npm ci`, lint, typecheck, and Vite build passed. Chromium exercised file selection, XML and CSV previews, invalid-row feedback, confirmation, original download, history, source inspection, outgoing filter, exact displayed amounts, and mobile layout. |
-| Security baseline | NuGet and npm audits reported no known vulnerable packages. Gitleaks reported no findings in current source or Git history. `actionlint` passed. |
+| Locked restore, Release build and EF model check | Passed. Release build had zero warnings and errors. EF reported no pending model changes. |
+| `dotnet test LedgerLens.slnx --no-build --configuration Release` | 60 passed, 0 failed, 0 skipped. This total includes 21 PostgreSQL integration tests. All 21 also passed when rerun with `--filter "Category=PostgreSQL"`. |
+| Financial results | Exact reference, multiple independent payments, 1,000 TRY closure and 300 TRY partial remainder passed. Equal amounts, ambiguous issuers, contradictory counterparties, outgoing payments, excess and previously posted payments were verified. Unit tests checked signed bigint boundaries, conservation and canonical ordering. |
+| PostgreSQL transactions | Independent connections and controlled advisory lock waits proved one committed allocation for competing runs and retry keys. A concurrent import invalidated a previously captured revision. A change to the requesting user's role prevented posting. Cross-account and cross-organization relationships, duplicate postings, and aggregate caps were rejected by PostgreSQL. A deferred audit failure rolled back run evidence, allocations, balances and revision. |
+| Compose | A clean PostgreSQL 18.7 volume applied M2, M3 and `20261129190603_DeterministicReconciliationM4`. Actual readiness returned 503 during database stop while liveness returned 200. Readiness recovered after restart. |
+| Golden and browser workflows | All 17 M3 import cases passed through the running application. M4 verified 15 cutoff decisions and 10 invoice balances against independent expectations, including retries, later cutoff, authorized audit and isolation. Chromium exercised import, account and cutoff selection, allocation, unresolved evidence, balances, reproduce, rerun and auditor access in a mobile viewport. |
+| Frontend and security baseline | `npm ci`, lint, typecheck and Vite build passed. NuGet and npm audits reported no known vulnerable packages. Gitleaks reported no findings in source or Git history. `actionlint` passed. |
 
-## Environment and limits
+## Performance and limitations
 
-Local verification used .NET SDK 10.0.404, Node 24.22.3, rootless Docker 29.10.1, Compose 5.8.1, PostgreSQL 18.7 and Playwright Chromium. See the [ingestion contract](INGESTION.md) for GİB source versions, format limits, storage, cleanup and retention. See the [README](../README.md#try-financial-ingestion) for practice and verification commands.
+The Release domain-only sanity test used 500 invoices and 1,000 payments with 20 warm runs on x86-64 Intel Core i7-8750H, 12 logical CPUs and 15 GiB RAM. The measured total was 115.90 ms, about 5.80 ms per run. It excludes database reads and writes, JSON persistence and HTTP. See the [reproduction command](MATCHING_ALGORITHMS.md#reproducible-performance-sanity-check).
 
-Confirmed originals and confirmation receipts are retained for the life of the local database. The XML parser verifies the documented subset. Full UBL-TR schema, tax, signature, and GİB compliance are outside that scope. The existing local Data Protection storage and Npgsql Kerberos warning remain as documented. Hosted CI and deployment have not been verified.
+M4 uses one bank account per run and bounds each scope to 2,000 invoices and 2,000 transactions. The inclusive cutoff filters invoice issue dates and transaction booking dates. Starting balances reflect all allocations visible in the captured PostgreSQL snapshot, including allocations from later business dates. Reproduction uses the saved inputs and cannot post new allocations. Automatic postings use exact TRY minor units. A whole eligible bank payment can partially settle an invoice, and ambiguous, conflicting or excess payments remain unresolved. Local verification used .NET 10.0.404, Node 24.22.3, rootless Docker 29.10.1 and Compose 5.8.1. The existing local key-storage and Npgsql Kerberos limitations remain. Hosted CI and deployment have not been verified.

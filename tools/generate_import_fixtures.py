@@ -104,13 +104,57 @@ def generate(seed):
     return files
 
 
+def generate_reconciliation(seed):
+    generator = random.Random(seed)
+    invoices = [
+        ("full", 100_000), ("partial", 80_000), ("shared-first", 30_000), ("shared-second", 30_000),
+        ("conflict", 20_000), ("equal-left", 12_000), ("equal-right", 12_000),
+        ("excess", 10_000), ("repeat", 40_000), ("future", 15_000),
+    ]
+    numbers, files = {}, {}
+    for index, (name, payable) in enumerate(invoices, start=1):
+        number = numbers["shared-first"] if name == "shared-second" else f"REC2026{generator.randrange(10**7):07d}{index:02d}"
+        numbers[name] = number
+        identity = uuid.uuid5(uuid.NAMESPACE_URL, f"ledgerlens.synthetic/reconciliation/{seed}/{name}")
+        xml = invoice(number, identity, payable)
+        if name == "shared-second":
+            xml = xml.replace("0000000000</cbc:ID>", "0000000002</cbc:ID>", 1)
+        files[f"reconciliation-{name}.xml"] = xml.encode("utf-8")
+
+    payer = "VKN:0000000001"
+    rows = [
+        ("full-600", "2026-11-04", 60_000, "full", payer),
+        ("full-400", "2026-11-05", 40_000, "full", payer),
+        ("paid-extra", "2026-11-06", 5_000, "full", payer),
+        ("partial-500", "2026-11-04", 50_000, "partial", payer),
+        ("shared", "2026-11-04", 30_000, "shared-first", payer),
+        ("conflict", "2026-11-04", 20_000, "conflict", "VKN:0000000018"),
+        ("equal-left", "2026-11-04", 12_000, "equal-left", payer),
+        ("equal-right", "2026-11-04", 12_000, "equal-right", payer),
+        ("equal-unrelated", "2026-11-04", 12_000, None, payer),
+        ("excess", "2026-11-04", 12_000, "excess", payer),
+        ("repeat-a", "2026-11-04", 20_000, "repeat", payer),
+        ("repeat-b", "2026-11-04", 20_000, "repeat", payer),
+        ("before-issue", "2026-10-31", 15_000, "future", payer),
+        ("outgoing", "2026-11-04", -4_000, "partial", payer),
+        ("unknown", "2026-11-04", 1_000, "unknown", payer),
+        ("after-cutoff", "2026-12-01", 30_000, "partial", payer),
+    ]
+    files["reconciliation-bank.csv"] = bank_csv(
+        [[ACCOUNT, key, date, turkish_amount(value), "TRY", numbers.get(ref, "unknown" if ref else ""), party, "Synthetic payment"]
+         for key, date, value, ref, party in rows], bom=True)
+    return files
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--suite", choices=["ingestion", "reconciliation"], default="ingestion")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", type=Path, required=True)
     arguments = parser.parse_args()
     arguments.output.mkdir(parents=True, exist_ok=True)
-    files = generate(arguments.seed)
+    generator = generate if arguments.suite == "ingestion" else generate_reconciliation
+    files = generator(arguments.seed)
     if any((arguments.output / name).exists() for name in files):
         parser.error("Choose an output directory without existing fixture files.")
     for name, payload in files.items():

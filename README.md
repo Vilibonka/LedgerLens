@@ -62,6 +62,16 @@ await fetch(`/api/v1/organizations/${organizationId}/bank-accounts`, {
 
 Sign in as the Finance Analyst. Open **Data imports**, choose the file format, and upload `invoice-normal.xml` or `bank-main.csv`. Use `demo-bank` as the CSV source. Review the results and confirm the import. Verify the batch under **Import history** and inspect the normalized record under **Invoices** or **Bank transactions**.
 
+### Try deterministic reconciliation
+
+Use a fresh synthetic organization and the same account setup as [financial ingestion](#try-financial-ingestion). Generate the reconciliation inputs and upload the ten XML invoices and the bank CSV as the Finance Analyst.
+
+```sh
+python3 tools/generate_import_fixtures.py --suite reconciliation --seed 42 --output /tmp/ledgerlens-m4-fixtures
+```
+
+Open **Reconciliation**, select the synthetic account, and enter **2026-11-30** as the business cutoff. Start the run. Inspect the 600 TRY and 400 TRY payments, the 300 TRY outstanding invoice, and the ambiguous or conflicting evidence. Use **Verify saved result** to recompute the stored snapshot. Start again with the same account and cutoff to see previously allocated payments excluded. The [matching contract](docs/MATCHING_ALGORITHMS.md) documents the policy and API.
+
 ### Develop outside the application container
 
 Use [.NET SDK 10.0.404](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) and [Node.js 24.22.3 LTS](https://nodejs.org/en/blog/release/v24.22.3/) with its bundled npm. Install Node.js from the official archive or use the pinned `.nvmrc` version with an existing version manager. Python 3 is required only for the Compose smoke check.
@@ -102,6 +112,7 @@ docker compose config --quiet
 docker compose up --build --wait
 python3 tests/smoke/compose.py
 python3 tests/smoke/imports.py
+python3 tests/smoke/reconciliation.py
 set -a
 . ./.env
 set +a
@@ -120,6 +131,7 @@ For a Chromium check of upload, preview, confirmation, and source inspection, in
 ```sh
 (cd src/web && npx --no-install playwright install chromium --only-shell)
 python3 tests/smoke/imports.py --browser
+python3 tests/smoke/reconciliation.py --browser
 ```
 
 Run the smoke check and PostgreSQL tests against a disposable local Compose instance. Integration tests create synthetic rows that persist until the test database is retired. The smoke check queries PostgreSQL, verifies the served frontend, briefly stops the database to test the health contract, and restarts it. CI also uses [Gitleaks](https://github.com/gitleaks/gitleaks) to scan Git history and the checked-out files. To scan an uncommitted local worktree, copy only the files intended for Git into a temporary directory.

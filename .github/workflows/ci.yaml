@@ -85,6 +85,7 @@ jobs:
           docker compose up --build --wait
           python3 tests/smoke/compose.py
           python3 tests/smoke/imports.py
+          python3 tests/smoke/reconciliation.py
 
       - name: Verify identity and financial persistence against PostgreSQL
         env:

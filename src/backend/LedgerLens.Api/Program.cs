@@ -65,6 +65,7 @@ var organization = api.MapOrganizations();
 organization.MapAdministration();
 organization.MapFinancialRecords();
 organization.MapImports();
+organization.MapReconciliation();
 
 app.Run();
 

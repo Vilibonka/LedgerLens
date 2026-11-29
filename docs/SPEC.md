@@ -25,6 +25,8 @@ The [M3 ingestion contract](INGESTION.md) defines the supported source fields, C
 - Detect missing, underpaid, overpaid, ambiguous, and unmatched transactions and candidate duplicate payments and invoices. Extend detection for incorrect commissions, unexpected fees, refund differences, incorrect rule versions, and unexplained differences. Show expected and actual values, the signed difference, evidence, possible causes, follow-up steps, and review status. Treat a cause as confirmed only when the evidence supports it.
 - Support source inspection, historical rule inspection, notes, accept/reject, evidence requests, resolve/reopen, and report export. Record review decisions and audit events with reason, actor, time, entity, changes, and relevant run/rule versions.
 
+The [M4 reconciliation contract](MATCHING_ALGORITHMS.md) defines the exact-reference policy, idempotency, snapshot evidence and concurrency semantics.
+
 ## Historical calculations and reporting
 
 - Store effective-dated commission, fixed fee, percentage, processing fee, refund, and rounding rules. Publish immutable rule sets. Reconstruct historical settlement totals and return component-level calculations. Reject overlapping rules within the same applicable scope and open a discrepancy when a required rule is missing.

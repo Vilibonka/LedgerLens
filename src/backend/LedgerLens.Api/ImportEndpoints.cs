@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using LedgerLens.Domain;
 using LedgerLens.Infrastructure;
 using LedgerLens.Infrastructure.Ingestion;
+using LedgerLens.Infrastructure.Reconciliation;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -167,6 +168,8 @@ internal static class ImportEndpoints
         try
         {
             await db.SaveChangesAsync(ct);
+            if (report.Accepted > 0)
+                await FinancialRevision.AdvanceAsync(db, organizationId, ct);
             await transaction.CommitAsync(ct);
         }
         catch (DbUpdateException error) when (error.InnerException is PostgresException
