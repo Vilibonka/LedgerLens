@@ -2,31 +2,26 @@
 
 Verified on 2026-11-29.
 
-## Completed
+## Milestones
 
-- **M0.** The approved product requirements, architecture, plan, roadmap, STRIDE model, competitive sources, and financial invariants are recorded. They include issuer and account matching safeguards, the M5 MVP gate, the M6 differentiators, and the expanded M9 evidence requirements.
-- **M1.** The local Git repository, MIT license, modular .NET backend, React workspace, PostgreSQL configuration, health contracts, development OpenAPI, Docker build, Compose, xUnit tests, and CI baseline are in place. All mandatory local acceptance checks passed.
+- **M0 and M1.** Approved and committed as `289c45a`. The modular monolith, web shell, health checks, Compose, and CI baseline remain in place.
+- **M2.** Implemented and verified locally. Identity provides secure sessions, logout revocation, CSRF protection, account lockout, and throttling. Organization grants use live membership checks. The operator command bootstraps an administrator and creates synthetic test users. The web app provides sign-in, organization selection, member and audit views according to the current role, and service status.
+- **M3.** Next approval gate. It adds authenticated and transactional UBL-TR and CSV ingestion, source retention and preview, and deterministic synthetic data generation.
 
-## Verification
+## M2 verification
 
 | Check | Result |
 |---|---|
-| `dotnet restore LedgerLens.slnx --locked-mode` | Restored all four projects with pinned dependencies. The API also restored from the lockfiles inside the clean Docker build. |
-| `dotnet build LedgerLens.slnx --configuration Release --no-restore` | Succeeded with zero warnings and errors. |
-| `dotnet test LedgerLens.slnx --configuration Release --no-build` | Four passed, zero failed or skipped. Covered missing or unreachable PostgreSQL, health response contracts, and development-only OpenAPI. |
-| `npm --prefix src/web ci`, `npm run lint`, `npm run typecheck`, and `npm run build` in the web project | Passed. The web client also built in Docker. |
-| `docker compose config --quiet`, `docker compose up --build --wait`, and `python3 tests/smoke/compose.py` | Passed on a fresh PostgreSQL volume. PostgreSQL 18.7 returned `1` for `SELECT 1`. The application ran as UID 1654, served its web bundle, and returned 404 for production OpenAPI. |
-| Health during PostgreSQL downtime | Liveness remained HTTP 200. Readiness moved from HTTP 200 to HTTP 503 while PostgreSQL was stopped and returned to HTTP 200 after restart. |
-| Browser and development checks | Chromium displayed real health state and supported keyboard refresh in both Vite and Compose. The mobile layout fit the viewport. Development OpenAPI and the Vite health proxy responded successfully. |
-| NuGet, npm, and Gitleaks | NuGet and npm reported zero known vulnerable dependencies. Gitleaks reported zero findings for the repository files eligible for Git. |
-| `actionlint .github/workflows/ci.yaml` | Passed. Execution on a hosted GitHub runner is pending. Git history is empty and history scanning is configured for CI. |
+| Locked restore, Release build, and EF migration model check | Passed. Build had zero warnings or errors. EF reported no changes since the checked-in migration. |
+| `dotnet test LedgerLens.slnx --configuration Release --no-build` | 14 passed, 0 failed, 0 skipped. Eight used PostgreSQL with the restricted runtime identity. |
+| Identity and access | Verified generic failed login, successful login, logout and rejection of the original cookie, absolute session expiry, cookie attributes and HTTPS default, CSRF on session and account actions, throttling, lockout, all four roles, multiple memberships, 401/403/404, and cross-organization lists, resource IDs, and writes. |
+| Financial integrity and audit | Real PostgreSQL rejected invalid currency, duplicate financial keys, and invalid organization and source relationships. Exact signed bigint boundaries and source text persisted. Failed writes rolled back both records and audit events. The runtime could append audit records but PostgreSQL denied update, delete, truncate, source edits, and schema creation. |
+| Frontend | `npm ci`, lint, TypeScript, and production build passed. Chromium verified operator-provisioned sign-in, organization switching, role-aware member and audit views, logout, the mobile layout, and service-status navigation during a session API error. |
+| Compose and migration | The one-shot migration succeeded against a clean PostgreSQL 18.7 volume. A later run found the database up to date. The application served the frontend and readiness ran a real query. During an outage, readiness returned 503 while liveness returned 200. Readiness returned 200 after restart. |
+| Security baseline | npm and NuGet reported no known vulnerable packages. Gitleaks reported no findings in Git history or the source worktree. The workflow passed `actionlint`. |
 
-## Environment and known limits
+## Environment and limits
 
-Verified with Ubuntu 24.04.4 x64, .NET SDK 10.0.404, Node 24.22.3, npm 11.19.1, rootless Docker Engine 29.10.1, and Compose 5.8.1. Node, Docker, Compose, Buildx, and scanning tools ran from a temporary user directory. PostgreSQL was supplied by Compose. The [README](../README.md#run-locally) describes the prerequisites for a normal local run.
+Verified with .NET SDK 10.0.404, Node 24.22.3, npm 11.19.1, rootless Docker 29.10.1, Compose 5.8.1, and PostgreSQL 18.7. The separate local M2 volume preserves the M1 volume. See the [README](../README.md#run-locally) for bootstrap and migration steps and the [architecture](ARCHITECTURE.md#authorization-matrix) for the role matrix.
 
-The local ASP.NET container reports an optional Kerberos library warning from Npgsql. Password-authenticated PostgreSQL queries and the readiness recovery test passed. See [Npgsql 10 release notes](https://www.npgsql.org/doc/release-notes/10.0.html#cannot-load-library-libgssapi_krb5so2-when-kerberos-is-not-installed). There are no open local M1 acceptance blockers.
-
-## Next milestone
-
-M2 is the next approval gate. Its scope is identity, organizations, memberships, bank account ownership, financial source schema, and PostgreSQL integration tests for isolation.
+The local key volume stores Data Protection keys without at-rest encryption. Use protected key storage and trusted HTTPS configuration for deployment. The optional Npgsql Kerberos warning still appears on some container connections. The verified database path uses password authentication. Hosted CI and deployment configuration have not been exercised. There are no open local M2 acceptance blockers.

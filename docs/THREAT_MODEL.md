@@ -11,6 +11,13 @@ The test and demonstration boundary is an authorized local LedgerLens instance u
 | Denial of service | At uploads, API, database, and candidate evaluation, verify bounded parsing and computation, timeouts, and rate limits. |
 | Elevation of privilege | At membership checks, persistence, and CI, verify role restrictions, tenant constraints, limited runtime/CI privileges, and control of credential access. |
 
+## M2 controls and limits
+
+- Identity password hashes, absolute sessions, per-request stamp validation, logout revocation, and CSRF tokens protect the browser/API boundary. Secure cookies are the deployment default. Login uses an in-process IP window plus Identity account lockout.
+- Organization membership and role checks apply to every scoped API operation. List and direct resource queries apply the organization predicate. Composite source and currency keys prevent invalid cross-organization database references.
+- The migration role owns database objects. The runtime role has narrow write grants and append-only access to audit and source history. The runtime still controls audit insertion, and database owners or backup operators can modify stored history. Authentication events omit password, email, cookie, and token material.
+- Local Compose uses unencrypted Data Protection key storage in a private app volume. Keep the volume private and configure protected key storage for a deployed instance. Direct HTTPS is supported. Forwarded scheme handling requires trusted-proxy deployment configuration.
+
 ## Evidence and milestones
 
 M1 starts dependency auditing and secret scanning, uses loopback bindings, and tests limited health responses. M2 through M8 add security regression tests as each trust boundary is implemented. M9 includes OWASP ZAP baseline and authenticated DAST, controlled manual penetration testing, project-specific Semgrep rules where they add coverage, manual secure code review, and SCA/SBOM. Use the authorized local application with synthetic roles and records.

@@ -1,21 +1,46 @@
 # Architecture
 
-## M1 runtime
+## Runtime and project boundaries
 
-LedgerLens uses one ASP.NET Core host and one PostgreSQL instance. React, strict TypeScript, Vite, Tailwind, and shadcn/ui provide the English web shell. Vite proxies health requests to the API in development. In Compose, the API serves the built frontend on the same origin. The API and PostgreSQL publish development ports on loopback. The application container uses the non-root user included in the .NET runtime image.
+LedgerLens uses one ASP.NET Core application and one PostgreSQL instance. Vite proxies API and health requests to ASP.NET Core in development. In Compose, the API serves the built React application on the same origin. Both published services bind to loopback. The application runs as a non-root user.
 
 | Boundary | Responsibility |
 |---|---|
-| `src/backend/LedgerLens.Domain` | Pure domain project reserved for financial rules and calculations. |
-| `src/backend/LedgerLens.Infrastructure` | Npgsql and EF Core registration, PostgreSQL readiness probe, and future persistence and parser adapters. |
-| `src/backend/LedgerLens.Api` | Composition root, health routes, development OpenAPI document, structured logging, and static web hosting. |
-| `src/web` | Same-origin web shell with a live view of the health endpoints. |
-| `tests` | API contract tests and the PostgreSQL-backed Compose smoke checks. |
+| `src/backend/LedgerLens.Domain` | Financial record shapes and checked TRY conversions. |
+| `src/backend/LedgerLens.Infrastructure` | Npgsql, EF Core, Identity storage, financial mappings, health probe, and migrations. |
+| `src/backend/LedgerLens.Api` | Session and organization API, request authorization, audit writes, health, OpenAPI, and operator commands. |
+| `src/web` | Sign-in, organization selection, permission-aware navigation, real membership and audit views, and service status. |
+| `tests` | API contract tests, PostgreSQL integration tests, and Compose smoke checks. |
 
-`GET /health/live` checks API responsiveness without a database dependency. `GET /health/ready` issues `SELECT 1` using the EF Core PostgreSQL connection. Healthy checks return HTTP 200. Failures return HTTP 503 and a generic status. Health responses disable caching. Development OpenAPI is at `/openapi/v1.json`. Connection settings come from `ConnectionStrings:LedgerLens`, exposed as `ConnectionStrings__LedgerLens` in the environment.
+`GET /health/live` checks API responsiveness. `GET /health/ready` issues `SELECT 1` using the configured PostgreSQL connection. The one-shot Compose migrator must succeed before the application starts. Development OpenAPI is available at `/openapi/v1.json`.
+
+## Session and organization scope
+
+ASP.NET Core Identity handles password hashing, lockout, and sign-in. Sessions expire after an absolute 30 minutes. Protected requests validate the user's security stamp. Logout changes that stamp and clears the cookie, revoking all issued sessions for the account. Cookie and CSRF credentials are confined to same-origin requests. The session cookie is HttpOnly and SameSite Lax. The antiforgery cookie is HttpOnly and SameSite Strict. Production requires HTTPS by default. Development and the explicit loopback Compose setting allow local HTTP. Deployment must use HTTPS or a trusted TLS proxy whose forwarded scheme has been configured with known proxies. The local Data Protection key volume is private to the app and unencrypted at rest.
+
+Obtain a request token from `GET /api/v1/auth/csrf` and send it in `X-CSRF-TOKEN` for unsafe API methods. Refresh the token after the session identity changes. Login allows ten attempts per minute per observed IP per app process. Identity locks an account for fifteen minutes after five failed password checks. Failed and locked accounts receive the same generic authentication response. Operator commands create accounts and bootstrap the only administrator of a new organization using a password supplied on stdin. Account and organization creation, membership changes, and their audit records use transactions.
+
+### Authorization matrix
+
+| Operation | Administrator | Finance Analyst | Reviewer | Auditor |
+|---|---|---|---|---|
+| List own memberships and select an organization | Yes | Yes | Yes | Yes |
+| Read bank account registry | Yes | Yes | Yes | Yes |
+| Register a bank account | Yes |  |  |  |
+| Read members and assign or revoke operating roles | Yes |  |  |  |
+| Read invoices and bank transactions |  | Yes | Yes | Yes |
+| Read organization audit activity |  |  |  | Yes |
+
+Roles have one value per organization and are looked up on every scoped request. HTTP routes cannot assign or remove the bootstrap administrator. Financial review is a future Reviewer capability. Routes return 401 for unauthenticated access, 403 for a known organization with insufficient permissions, and 404 for missing membership or a missing resource within the authorized scope. Source record and audit queries include the organization predicate. Organization selection changes the client view and sends the chosen organization in the route. PostgreSQL grants and composite foreign keys protect database relationships. Tenant read isolation is enforced by the application.
+
+## Database relationships and deployment
+
+Identity uses the standard user, claim, login, and token tables. Organizations have unique slugs. Memberships are keyed by organization and user with a four-role constraint. Bank account keys are unique within organization and source. Import batch hashes are unique within organization and source. Invoices link to their batch by organization and source. They are unique by scoped issuer/reference and by organization/UUID. Invoice lines link by organization, invoice, and currency. Bank transactions link to both their batch and their bank account by organization and source. Their account link also includes currency, and the transaction identity is unique within the account and organization.
+
+Amounts use signed PostgreSQL `bigint` minor units. Check constraints require TRY, positive invoice totals, nonnegative line amounts, and nonzero bank transactions. Source monetary strings, record locations, hashes, and parser versions preserve provenance. The migration grants the runtime login SELECT and INSERT on source and audit tables. It cannot rewrite or delete these histories or own or create schema objects. Identity credentials and memberships have separately scoped write permissions. Migration history and database ownership remain with the migrator. The container bootstrap superuser provisions those roles.
+
+Audit records contain action, timestamp, actor, organization, resource, correlation, and optional membership role deltas. Login failures have no actor or organization. Successful login and logout have an authenticated actor with no organization. Organization activity is visible only to its Auditor. The database role can append audit events. Database owners, backups, and administrators remain outside the append-only guarantee. M2 reserves future decision logging for the relevant financial workflow.
 
 ## Approved evolution
 
-Use feature boundaries for Identity, Imports, Reconciliation, Investigations, Rules, and Reporting. Keep financial algorithms independent of transport and storage. Share one EF Core migration chain. M2 introduces organizational identity, backend role checks, tenant-scoped queries, composite organizational foreign keys, and the first migration.
-
-Imports store immutable source files and normalized records with provenance. Reconciliation snapshots these sources and baseline balances, computes candidates, and persists financial postings plus evidence under an organization write lock. Investigation records link to sources, candidates, and runs. Rule publications and algorithm versions remain available for historical replay. Reports read from persisted facts and decisions. See [financial invariants](FINANCIAL_INVARIANTS.md) for balance rules and write semantics.
+M3 adds secure, transactional import workflows using the source identity and provenance model. M4 adds reconciliation snapshots, candidates, and postings. M5 adds review decisions. M6 adds effective-dated rules, replay, and counterfactual investigation. See [financial invariants](FINANCIAL_INVARIANTS.md) for the approved balance and reproducibility contracts.

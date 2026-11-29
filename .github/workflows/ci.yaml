@@ -43,7 +43,10 @@ jobs:
         run: |
           dotnet restore LedgerLens.slnx --locked-mode
           dotnet build LedgerLens.slnx --configuration Release --no-restore
-          dotnet test LedgerLens.slnx --configuration Release --no-build
+          dotnet test LedgerLens.slnx --configuration Release --no-build --filter "Category!=PostgreSQL"
+          dotnet tool restore
+          dotnet tool run dotnet-ef migrations has-pending-model-changes --no-build --configuration Release \
+            --project src/backend/LedgerLens.Infrastructure --startup-project src/backend/LedgerLens.Api
 
       - name: Report NuGet dependency advisories
         run: |
@@ -68,17 +71,24 @@ jobs:
         working-directory: src/web
         run: npm audit --audit-level=high --json > "$RUNNER_TEMP/npm-audit.json"
 
-      - name: Generate an ephemeral local PostgreSQL password
+      - name: Generate ephemeral local PostgreSQL passwords
         run: |
-          password=$(openssl rand -hex 24)
-          printf '::add-mask::%s\n' "$password"
-          printf 'POSTGRES_PASSWORD=%s\n' "$password" >> "$GITHUB_ENV"
+          for name in POSTGRES_PASSWORD LEDGERLENS_MIGRATOR_PASSWORD LEDGERLENS_RUNTIME_PASSWORD; do
+            password=$(openssl rand -hex 24)
+            printf '::add-mask::%s\n' "$password"
+            printf '%s=%s\n' "$name" "$password" >> "$GITHUB_ENV"
+          done
 
       - name: Verify Compose, PostgreSQL, and health endpoints
         run: |
           docker compose config --quiet
           docker compose up --build --wait
           python3 tests/smoke/compose.py
+
+      - name: Verify identity and financial persistence against PostgreSQL
+        env:
+          LEDGERLENS_TEST_CONNECTION: "Host=127.0.0.1;Port=5433;Database=ledgerlens;Username=ledgerlens_runtime;Password=${{ env.LEDGERLENS_RUNTIME_PASSWORD }};Timeout=5"
+        run: dotnet test LedgerLens.slnx --configuration Release --no-build --filter "Category=PostgreSQL"
 
       - name: Tear down the CI Compose stack
         if: always() && env.POSTGRES_PASSWORD != ''

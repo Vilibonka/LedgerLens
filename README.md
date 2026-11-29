@@ -1,6 +1,6 @@
 # LedgerLens
 
-LedgerLens is an open-source financial reconciliation and discrepancy investigation project for synthetic TRY data. The repository currently provides the application foundation and a local workspace that reports live API and PostgreSQL status. See the [current verification record](docs/PROGRESS.md) and the [approved plan](docs/PLAN.md).
+LedgerLens is an open-source financial reconciliation and discrepancy investigation project for synthetic TRY data. The repository provides an organization-scoped sign-in workspace, membership and audit views, and the PostgreSQL financial persistence foundation. See the [current verification record](docs/PROGRESS.md) and the [approved plan](docs/PLAN.md).
 
 ## Run locally
 
@@ -10,14 +10,41 @@ Install [Docker Engine and the Compose plugin](https://docs.docker.com/engine/in
 cp .env.example .env
 ```
 
-Set `POSTGRES_PASSWORD` in `.env` to a locally generated hexadecimal value from `openssl rand -hex 24`. Keep the local settings file private.
+Generate a separate hexadecimal value with `openssl rand -hex 24` for each of `POSTGRES_PASSWORD`, `LEDGERLENS_MIGRATOR_PASSWORD`, and `LEDGERLENS_RUNTIME_PASSWORD`. Enter the values in `.env` and keep that file private.
 
 ```sh
 docker compose config --quiet
 docker compose up --build --wait
 ```
 
-Open [the local workspace](http://127.0.0.1:8080). The default API port is 8080 and PostgreSQL is published on port 5433. Both bind to loopback. Configure alternative ports in `.env` if needed. `docker compose down` stops the stack and retains the database volume.
+Compose initializes three separate PostgreSQL identities on the first start. The one-shot `migrate` service applies the checked-in EF Core migrations before the application starts. M2 uses a new database volume, preserving the M1 volume. To apply migrations on demand after building the image, use `docker compose run --rm migrate`. The migrator must own the database objects, and the runtime login must be named `ledgerlens_runtime`.
+
+### Bootstrap and sign in
+
+Create an organization and its initial administrator with a synthetic email address. The command prompts for a password without echoing it. Choose at least 12 characters and satisfy the Identity password policy.
+
+```sh
+docker compose exec app dotnet LedgerLens.Api.dll bootstrap-admin example "Example organization" admin@example.test
+docker compose exec app dotnet LedgerLens.Api.dll create-user reviewer@example.test
+```
+
+Copy the IDs printed by the commands. Open [the local workspace](http://127.0.0.1:8080). Sign in with the administrator account and select **Members**. To assign the reviewer, send the following from the browser console while signed in as this organization's administrator. Replace the two identifiers with the printed values.
+
+```js
+const organizationId = "<organization ID>"
+const userId = "<reviewer user ID>"
+const { token } = await fetch("/api/v1/auth/csrf").then((response) => response.json())
+const result = await fetch(`/api/v1/organizations/${organizationId}/members/${userId}`, {
+  method: "PUT",
+  headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": token },
+  body: JSON.stringify({ role: "Reviewer" }),
+})
+console.log(result.status)
+```
+
+A successful assignment returns 204. Refresh **Members** to see the role. Use `FinanceAnalyst`, `Reviewer`, or `Auditor` as the assigned value. To verify organization selection, add that same user to a second organization using its administrator. Sign out and sign in as the assigned user to verify its navigation. See the [authorization matrix](docs/ARCHITECTURE.md#authorization-matrix).
+
+The default API port is 8080 and PostgreSQL is published on port 5433. Both bind to loopback. Configure alternative ports in `.env` if needed. `docker compose down` stops the stack and retains the database volume.
 
 ### Develop outside the application container
 
@@ -27,10 +54,12 @@ Start the database and the API from the repository root.
 
 ```sh
 docker compose up -d --wait db
+docker compose build app
+docker compose run --rm migrate
 set -a
 . ./.env
 set +a
-export ConnectionStrings__LedgerLens="Host=127.0.0.1;Port=${LEDGERLENS_DB_PORT:-5433};Database=ledgerlens;Username=ledgerlens;Password=${POSTGRES_PASSWORD};Timeout=3"
+export ConnectionStrings__LedgerLens="Host=127.0.0.1;Port=${LEDGERLENS_DB_PORT:-5433};Database=ledgerlens;Username=ledgerlens_runtime;Password=${LEDGERLENS_RUNTIME_PASSWORD};Timeout=3"
 ASPNETCORE_ENVIRONMENT=Development dotnet run --project src/backend/LedgerLens.Api --no-launch-profile --urls http://127.0.0.1:5080
 ```
 
@@ -48,7 +77,7 @@ The API exposes [liveness](http://127.0.0.1:5080/health/live), [readiness](http:
 ```sh
 dotnet restore LedgerLens.slnx --locked-mode
 dotnet build LedgerLens.slnx --configuration Release --no-restore
-dotnet test LedgerLens.slnx --configuration Release --no-build
+dotnet test LedgerLens.slnx --configuration Release --no-build --filter "Category!=PostgreSQL"
 npm --prefix src/web ci
 npm --prefix src/web run lint
 npm --prefix src/web run typecheck
@@ -56,11 +85,19 @@ npm --prefix src/web run build
 docker compose config --quiet
 docker compose up --build --wait
 python3 tests/smoke/compose.py
+set -a
+. ./.env
+set +a
+export LEDGERLENS_TEST_CONNECTION="Host=127.0.0.1;Port=${LEDGERLENS_DB_PORT:-5433};Database=ledgerlens;Username=ledgerlens_runtime;Password=${LEDGERLENS_RUNTIME_PASSWORD};Timeout=5"
+dotnet test LedgerLens.slnx --configuration Release --no-build --filter "Category=PostgreSQL"
+dotnet tool restore
+dotnet tool run dotnet-ef migrations has-pending-model-changes --no-build --configuration Release \
+  --project src/backend/LedgerLens.Infrastructure --startup-project src/backend/LedgerLens.Api
 dotnet package list --project LedgerLens.slnx --no-restore --include-transitive --vulnerable
 npm --prefix src/web audit --audit-level=high
 ```
 
-Run the smoke check only against a disposable local Compose instance. It queries PostgreSQL, verifies the served frontend, briefly stops the database to test the health contract, and restarts it. CI also uses [Gitleaks](https://github.com/gitleaks/gitleaks) to scan Git history and the checked-out files. To scan an uncommitted local worktree, copy only the files intended for Git into a temporary directory.
+Run the smoke check and PostgreSQL tests against a disposable local Compose instance. Integration tests create synthetic rows that persist until the test database is retired. The smoke check queries PostgreSQL, verifies the served frontend, briefly stops the database to test the health contract, and restarts it. CI also uses [Gitleaks](https://github.com/gitleaks/gitleaks) to scan Git history and the checked-out files. To scan an uncommitted local worktree, copy only the files intended for Git into a temporary directory.
 
 ```sh
 scan_dir=$(mktemp -d)
@@ -74,7 +111,7 @@ gitleaks dir --redact "$scan_dir"
 
 - If Compose cannot reach the engine, inspect `docker context show` and `docker info`. In rootless mode select the context or socket for your user daemon.
 - If a port is occupied, update the corresponding value in `.env` and restart the local stack. The Vite proxy targets the local API at port 5080.
-- If liveness is healthy and readiness returns 503, check `docker compose ps` and the application/database logs. Confirm that the API connection settings match the running database. An existing PostgreSQL volume retains the password used to initialize it.
+- If liveness is healthy and readiness returns 503, check `docker compose ps` and the application/database logs. Confirm that the API connection settings match the running database. An existing volume retains the passwords used to initialize it. Reuse those values or create a fresh isolated Compose project with separate ports for a clean installation.
 - The local application container can log an optional `libgssapi_krb5.so.2` warning. Verify readiness to check the password-authenticated connection. [Npgsql 10 release notes](https://www.npgsql.org/doc/release-notes/10.0.html)
 - Restore the pinned SDK and the Node version in `.nvmrc` when a locked dependency install fails. Regenerate lockfiles as part of an intentional dependency change.
 

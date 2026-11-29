@@ -1,72 +1,107 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { Button } from "@/components/ui/button"
+import OrganizationDetails, { type OrganizationView } from "./OrganizationView"
+import { ApiError, api, postSession, roleLabels, type CurrentUser, type Membership } from "./sessionApi"
+import WorkspaceStatus from "./WorkspaceStatus"
 
-type Probe = "healthy" | "unhealthy" | "unavailable"
+type Session =
+  | { kind: "loading" | "anonymous" | "error" }
+  | { kind: "authenticated"; user: CurrentUser; memberships: Membership[] }
 
-interface WorkspaceHealth {
-  api: Probe
-  database: Probe
-}
-
-async function readProbe(path: string, signal: AbortSignal): Promise<Probe> {
+async function getSession(signal?: AbortSignal): Promise<Session> {
   try {
-    const response = await fetch(path, {
-      signal: AbortSignal.any([signal, AbortSignal.timeout(7_000)]),
-    })
-    if (response.status !== 200 && response.status !== 503) return "unavailable"
-
-    const result: unknown = await response.json()
-    if (typeof result !== "object" || result === null || !("status" in result)) return "unavailable"
-
-    if (response.ok && result.status === "Healthy") return "healthy"
-    if (result.status === "Unhealthy" || result.status === "Degraded") return "unhealthy"
-    return "unavailable"
-  } catch {
-    return "unavailable"
+    const user = await api<CurrentUser>("/auth/me", { signal })
+    const memberships = await api<Membership[]>("/organizations", { signal })
+    return { kind: "authenticated", user, memberships }
+  } catch (error) {
+    return { kind: error instanceof ApiError && error.status === 401 ? "anonymous" : "error" }
   }
 }
 
-function ServiceStatus({ title, description, status, label }: {
-  title: string
-  description: string
-  status: Probe | undefined
-  label: string
-}) {
+function Login({ onLogin }: { onLogin: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    const data = new FormData(event.currentTarget)
+    setBusy(true)
+    setMessage(null)
+    try {
+      await postSession("/auth/login", { email: data.get("email"), password: data.get("password") })
+      await onLogin()
+    } catch (error) {
+      setMessage(error instanceof ApiError && error.status === 401 ? "Invalid email or password."
+        : error instanceof ApiError && error.status === 429 ? "Too many attempts. Wait a minute and try again."
+        : "Sign-in is unavailable. Try again.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
-    <li className="service-row">
-      <div>
-        <h3>{title}</h3>
-        <p>{description}</p>
-      </div>
-      <span className="service-status" data-state={status}>
-        <span className="status-dot" aria-hidden="true" />
-        {label}
-      </span>
-    </li>
+    <main className="workspace login-workspace">
+      <form className="login-panel" onSubmit={(event) => void submit(event)}>
+        <h1>Sign in</h1>
+        <p className="intro">Access your LedgerLens organization.</p>
+        <label htmlFor="email">Email</label>
+        <input id="email" name="email" type="email" autoComplete="username" required maxLength={256} />
+        <label htmlFor="password">Password</label>
+        <input id="password" name="password" type="password" autoComplete="current-password" required maxLength={256} />
+        {message && <p className="error-text" role="alert">{message}</p>}
+        <Button type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
+      </form>
+    </main>
   )
 }
 
-const apiLabels = { healthy: "Responsive", unhealthy: "Unhealthy", unavailable: "Unavailable" }
-const databaseLabels = { healthy: "Connected", unhealthy: "Not ready", unavailable: "Unknown" }
-
 export default function App() {
-  const [health, setHealth] = useState<WorkspaceHealth | null>(null)
-  const [refreshCount, setRefreshCount] = useState(0)
+  const [session, setSession] = useState<Session>({ kind: "loading" })
+  const [organizationId, setOrganizationId] = useState<string | null>(null)
+  const [view, setView] = useState<"workspace" | OrganizationView>("workspace")
+  const [publicStatus, setPublicStatus] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
+  const [signOutError, setSignOutError] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
-    const { signal } = controller
-    void Promise.all([readProbe("/health/live", signal), readProbe("/health/ready", signal)])
-      .then(([api, database]) => {
-        if (!signal.aborted) setHealth({ api, database })
-      })
+    void getSession(controller.signal).then((current) => {
+      if (!controller.signal.aborted) setSession(current)
+    })
     return () => controller.abort()
-  }, [refreshCount])
+  }, [])
 
-  function refresh() {
-    setHealth(null)
-    setRefreshCount((count) => count + 1)
+  async function refreshAccess() {
+    setSession({ kind: "loading" })
+    setSession(await getSession())
   }
+
+  async function logout() {
+    setSigningOut(true)
+    setSignOutError(false)
+    try {
+      await postSession("/auth/logout")
+      setSession({ kind: "anonymous" })
+      setView("workspace")
+      setOrganizationId(null)
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        setSession({ kind: "anonymous" })
+      } else {
+        setSignOutError(true)
+      }
+    } finally {
+      setSigningOut(false)
+    }
+  }
+
+  const selected = session.kind === "authenticated"
+    ? session.memberships.find((membership) => membership.id === organizationId) ?? session.memberships[0]
+    : undefined
+  const detailView = view === "members" && selected?.role === "Administrator"
+    ? "members"
+    : view === "audit" && selected?.role === "Auditor" ? "audit" : null
 
   return (
     <>
@@ -76,40 +111,65 @@ export default function App() {
             <span className="brand-mark" aria-hidden="true">LL</span>
             LedgerLens
           </div>
-          <span className="environment">Local workspace</span>
+          {session.kind === "authenticated"
+            ? <div className="user-controls">
+                <span>{session.user.email}</span>
+                <button type="button" onClick={() => void logout()} disabled={signingOut}>
+                  {signingOut ? "Signing out…" : "Sign out"}
+                </button>
+              </div>
+            : <button className="environment" type="button" onClick={() => setPublicStatus(!publicStatus)}>
+                {publicStatus ? "Sign in" : "Service status"}
+              </button>}
         </div>
       </header>
-
-      <main className="workspace">
-        <h1>Workspace status</h1>
-        <p className="intro">
-          Check that the LedgerLens API can respond and connect to PostgreSQL.
-        </p>
-
-        <section className="status-panel" aria-labelledby="services-heading">
-          <div className="panel-heading">
-            <h2 id="services-heading">Services</h2>
-            <Button type="button" aria-disabled={!health} onClick={() => health && refresh()}>
-              Refresh status
-            </Button>
+      {session.kind === "loading" && !publicStatus && <main className="workspace" role="status">Checking your session…</main>}
+      {session.kind === "error" && !publicStatus && (
+        <main className="workspace">
+          <div className="session-message" role="alert">
+            <p>The session could not be verified.</p>
+            <Button onClick={() => void refreshAccess()}>Try again</Button>
           </div>
-          <ul className="service-list" aria-live="polite" aria-busy={!health}>
-            <ServiceStatus
-              title="API"
-              description="Liveness"
-              status={health?.api}
-              label={health ? apiLabels[health.api] : "Checking"}
-            />
-            <ServiceStatus
-              title="PostgreSQL"
-              description="Readiness"
-              status={health?.database}
-              label={health ? databaseLabels[health.database] : "Checking"}
-            />
-          </ul>
-        </section>
-        <p className="milestone">Repository foundation · Financial workflows are planned for later milestones.</p>
-      </main>
+        </main>
+      )}
+      {session.kind !== "authenticated" && publicStatus && <WorkspaceStatus />}
+      {session.kind === "anonymous" && !publicStatus && <Login onLogin={refreshAccess} />}
+      {session.kind === "authenticated" && (
+        <>
+          {signOutError && <p className="session-error" role="alert">Sign-out failed. Try again.</p>}
+          <div className="context-bar">
+            {selected && (
+              <div className="organization-control">
+                <label htmlFor="organization">Organization</label>
+                <select id="organization" value={selected.id} onChange={(event) => {
+                  setOrganizationId(event.target.value)
+                  setView("workspace")
+                }}>
+                  {session.memberships.map((membership) => (
+                    <option value={membership.id} key={membership.id}>{membership.name}</option>
+                  ))}
+                </select>
+                <span>{roleLabels[selected.role]}</span>
+              </div>
+            )}
+            <nav aria-label="Workspace">
+              <button type="button" aria-current={detailView === null ? "page" : undefined}
+                onClick={() => setView("workspace")}>Workspace</button>
+              {selected?.role === "Administrator" &&
+                <button type="button" aria-current={detailView === "members" ? "page" : undefined}
+                  onClick={() => setView("members")}>Members</button>}
+              {selected?.role === "Auditor" &&
+                <button type="button" aria-current={detailView === "audit" ? "page" : undefined}
+                  onClick={() => setView("audit")}>Audit activity</button>}
+            </nav>
+          </div>
+          {!selected && <p className="session-error" role="status">No organization access has been assigned.</p>}
+          {selected && detailView
+            ? <OrganizationDetails key={`${selected.id}/${detailView}`} organizationId={selected.id}
+                view={detailView} refreshAccess={() => void refreshAccess()} />
+            : <WorkspaceStatus />}
+        </>
+      )}
     </>
   )
 }

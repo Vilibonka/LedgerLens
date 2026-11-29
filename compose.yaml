@@ -3,28 +3,47 @@ services:
     image: postgres:18.7-bookworm
     environment:
       POSTGRES_DB: ledgerlens
-      POSTGRES_USER: ledgerlens
+      POSTGRES_USER: ledgerlens_owner
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      LEDGERLENS_MIGRATOR_PASSWORD: ${LEDGERLENS_MIGRATOR_PASSWORD:?Set LEDGERLENS_MIGRATOR_PASSWORD in .env}
+      LEDGERLENS_RUNTIME_PASSWORD: ${LEDGERLENS_RUNTIME_PASSWORD:?Set LEDGERLENS_RUNTIME_PASSWORD in .env}
     ports:
       - "127.0.0.1:${LEDGERLENS_DB_PORT:-5433}:5432"
     volumes:
-      - postgres-data:/var/lib/postgresql
+      - postgres-m2-data:/var/lib/postgresql
+      - ./infrastructure/postgres/10-ledgerlens-roles.sql:/docker-entrypoint-initdb.d/10-ledgerlens-roles.sql:ro
     healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "ledgerlens", "-d", "ledgerlens"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "ledgerlens_runtime", "-d", "ledgerlens"]
       interval: 3s
       timeout: 3s
       retries: 15
 
-  app:
-    build: .
+  migrate:
+    image: ${COMPOSE_PROJECT_NAME:-ledgerlens}-app
+    pull_policy: never
+    command: ["migrate"]
     environment:
-      ASPNETCORE_HTTP_PORTS: "8080"
-      ConnectionStrings__LedgerLens: "Host=db;Port=5432;Database=ledgerlens;Username=ledgerlens;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env};Timeout=3"
-    ports:
-      - "127.0.0.1:${LEDGERLENS_HTTP_PORT:-8080}:8080"
+      ConnectionStrings__LedgerLens: "Host=db;Port=5432;Database=ledgerlens;Username=ledgerlens_migrator;Password=${LEDGERLENS_MIGRATOR_PASSWORD:?Set LEDGERLENS_MIGRATOR_PASSWORD in .env};Timeout=5"
     depends_on:
       db:
         condition: service_healthy
+
+  app:
+    image: ${COMPOSE_PROJECT_NAME:-ledgerlens}-app
+    build: .
+    environment:
+      ASPNETCORE_HTTP_PORTS: "8080"
+      LedgerLens__AllowInsecureLoopbackCookies: "true"
+      ConnectionStrings__LedgerLens: "Host=db;Port=5432;Database=ledgerlens;Username=ledgerlens_runtime;Password=${LEDGERLENS_RUNTIME_PASSWORD:?Set LEDGERLENS_RUNTIME_PASSWORD in .env};Timeout=3"
+    ports:
+      - "127.0.0.1:${LEDGERLENS_HTTP_PORT:-8080}:8080"
+    volumes:
+      - app-keys:/home/app/.aspnet/DataProtection-Keys
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test:
         - CMD
@@ -41,4 +60,5 @@ services:
       start_period: 5s
 
 volumes:
-  postgres-data:
+  postgres-m2-data:
+  app-keys:

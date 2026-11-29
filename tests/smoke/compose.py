@@ -42,7 +42,9 @@ def main():
     wait_for_health(base_url, "/health/live", 200, "Healthy")
     wait_for_health(base_url, "/health/ready", 200, "Healthy")
     query = compose(
-        "exec", "-T", "db", "psql", "-U", "ledgerlens", "-d", "ledgerlens", "-Atc", "SELECT 1",
+        "exec", "-T", "db", "sh", "-ec",
+        'PGPASSWORD="$LEDGERLENS_RUNTIME_PASSWORD" exec psql -h 127.0.0.1 -U ledgerlens_runtime -d ledgerlens -Atc "$1"',
+        "--", "SELECT 1",
         capture_output=True,
     ).stdout.strip()
     if query != "1":

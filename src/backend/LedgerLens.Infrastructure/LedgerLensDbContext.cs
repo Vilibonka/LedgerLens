@@ -1,5 +1,47 @@
+using LedgerLens.Domain;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace LedgerLens.Infrastructure;
 
-public sealed class LedgerLensDbContext(DbContextOptions<LedgerLensDbContext> options) : DbContext(options);
+public sealed class LedgerLensDbContext(DbContextOptions<LedgerLensDbContext> options)
+    : IdentityUserContext<ApplicationUser, Guid>(options)
+{
+    public DbSet<Organization> Organizations => Set<Organization>();
+    public DbSet<OrganizationMembership> Memberships => Set<OrganizationMembership>();
+    public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
+    public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+    public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
+    public DbSet<BankTransaction> BankTransactions => Set<BankTransaction>();
+    public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+
+    protected override void OnModelCreating(ModelBuilder model)
+    {
+        base.OnModelCreating(model);
+        model.Entity<ApplicationUser>().HasIndex(user => user.NormalizedEmail).IsUnique();
+        model.Entity<Organization>(entity =>
+        {
+            entity.Property(value => value.Slug).HasMaxLength(64);
+            entity.Property(value => value.Name).HasMaxLength(160);
+            entity.HasIndex(value => value.Slug).IsUnique();
+        });
+        model.Entity<OrganizationMembership>(entity =>
+        {
+            entity.ToTable("Memberships", table => table.HasCheckConstraint("CK_Memberships_Role", "\"Role\" BETWEEN 1 AND 4"));
+            entity.HasKey(value => new { value.OrganizationId, value.UserId });
+            entity.HasOne<Organization>().WithMany().HasForeignKey(value => value.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(value => value.UserId).OnDelete(DeleteBehavior.Restrict);
+        });
+        model.Entity<AuditEvent>(entity =>
+        {
+            entity.Property(value => value.Action).HasMaxLength(80);
+            entity.Property(value => value.CorrelationId).HasMaxLength(128);
+            entity.HasIndex(value => new { value.OrganizationId, value.OccurredAt, value.Id });
+            entity.HasOne<Organization>().WithMany().HasForeignKey(value => value.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(value => value.ActorId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        FinancialMapping.Configure(model);
+    }
+}

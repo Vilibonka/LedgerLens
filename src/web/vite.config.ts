@@ -13,6 +13,10 @@ export default defineConfig({
   server: {
     host: "127.0.0.1",
     proxy: {
+      "/api": {
+        target: "http://127.0.0.1:5080",
+        changeOrigin: true,
+      },
       "/health": {
         target: "http://127.0.0.1:5080",
         changeOrigin: true,

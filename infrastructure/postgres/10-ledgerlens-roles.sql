@@ -1,0 +1,10 @@
+\getenv migrator_password LEDGERLENS_MIGRATOR_PASSWORD
+\getenv runtime_password LEDGERLENS_RUNTIME_PASSWORD
+
+CREATE ROLE ledgerlens_migrator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD :'migrator_password';
+CREATE ROLE ledgerlens_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT PASSWORD :'runtime_password';
+ALTER DATABASE ledgerlens OWNER TO ledgerlens_migrator;
+REVOKE CONNECT, TEMPORARY ON DATABASE ledgerlens FROM PUBLIC;
+GRANT CONNECT ON DATABASE ledgerlens TO ledgerlens_runtime;
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+GRANT USAGE ON SCHEMA public TO ledgerlens_runtime;

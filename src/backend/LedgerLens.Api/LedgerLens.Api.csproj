@@ -2,5 +2,6 @@
   <ItemGroup>
     <ProjectReference Include="../LedgerLens.Infrastructure/LedgerLens.Infrastructure.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
   </ItemGroup>
 </Project>
