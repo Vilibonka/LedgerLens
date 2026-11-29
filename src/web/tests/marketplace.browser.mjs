@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { join } from "node:path"
 import { randomUUID } from "node:crypto"
 import { chromium } from "playwright"
+import { navigateWorkspace, reviewScreenshot } from "./workspace.browser.mjs"
 
 const chunks = []
 for await (const chunk of process.stdin) chunks.push(chunk)
@@ -18,6 +19,15 @@ try {
   const exact = (text) => page.getByText(text, { exact: true })
   const detail = () => page.getByRole("region", { name: "Settlement calculation breakdown" })
   const group = (name) => page.getByRole("row").filter({ has: page.getByRole("cell", { name, exact: true }) })
+
+  async function screenshot(name, heading) {
+    if (!process.env.LEDGERLENS_REVIEW_DIRECTORY) return
+    const viewport = page.viewportSize()
+    await page.setViewportSize({ width: 1280, height: 960 })
+    await heading.evaluate((element) => element.scrollIntoView({ block: "start" }))
+    await reviewScreenshot(page, name, { fullPage: false })
+    await page.setViewportSize(viewport)
+  }
 
   async function signIn(role) {
     await page.getByLabel("Email").fill(settings[role].email)
@@ -74,7 +84,7 @@ try {
   const balancesUrl = `/marketplace/historical-balances?bankAccountId=${account}&businessCutoff=${golden.cutoff}`
   await page.goto(settings.origin)
   await signIn("Administrator")
-  await button("Financial rules").click()
+  await navigateWorkspace(page, "Financial rules")
   let originalCommission
   for (const terms of golden.initialRules) {
     const id = await publish(terms)
@@ -83,7 +93,7 @@ try {
   await signOut()
 
   await signIn("FinanceAnalyst")
-  await button("Data imports").click()
+  await navigateWorkspace(page, "Data imports")
   await page.getByLabel("File format").selectOption("marketplace-csv-v1")
   await upload("marketplace.csv", /^14 accepted · 0 rejected/)
   await upload("marketplace-duplicate-refund.csv", /^0 accepted · 0 rejected · 1 duplicate/)
@@ -91,7 +101,7 @@ try {
   await page.getByLabel("Registered bank source").fill(golden.bankSource)
   await upload("marketplace-bank.csv", /^3 accepted · 0 rejected/)
 
-  await button("Marketplace").click()
+  await navigateWorkspace(page, "Marketplace")
   await group("historical").getByRole("button", { name: "Calculate settlement" }).click()
   await page.getByLabel("Bank account").selectOption(account)
   await page.getByLabel("Business cutoff", { exact: true }).fill(golden.cutoff)
@@ -112,7 +122,7 @@ try {
   assert.equal(original.outcome.attribution.find((row) => row.category === "IncorrectCommission").impactMinor, golden.payouts.historical.commissionImpactMinor)
   assert.equal(original.outcome.attribution.find((row) => row.category === "UnexplainedResidual").impactMinor, golden.payouts.historical.residualMinor)
 
-  await button("Discrepancies").click()
+  await navigateWorkspace(page, "Discrepancies")
   await page.getByLabel("Classification").selectOption("UnderpaidSettlement")
   await page.getByRole("button", { name: /Underpaid Settlement/i }).click()
   await button("Open settlement calculation").click()
@@ -120,7 +130,7 @@ try {
   await signOut()
 
   await signIn("Reviewer")
-  await button("Marketplace").click()
+  await navigateWorkspace(page, "Marketplace")
   await button("Historical replay").click()
   await button("Inspect calculation").click()
   await page.getByLabel("Decision reason").fill("Verified exact scoped payout reference and merchant.")
@@ -138,7 +148,7 @@ try {
   await signOut()
 
   await signIn("Administrator")
-  await button("Financial rules").click()
+  await navigateWorkspace(page, "Financial rules")
   await publish(golden.laterCommission, originalCommission)
   await signOut()
 
@@ -154,13 +164,15 @@ try {
   await signOut()
 
   await signIn("Auditor")
-  await button("Marketplace").click()
+  await navigateWorkspace(page, "Marketplace")
   await button("Historical replay").click()
   await group(`${golden.marketplace} / historical`).getByRole("button", { name: "Inspect calculation" }).click()
   const before = await read(balancesUrl)
   assert.equal(before.payments.find((row) => row.key === "market-deposit").remainingMinor, golden.historicalRemainingAfterDeposit)
   await button("Verify historical replay").click()
   await exact(`Replay verified. SHA-256 ${run.resultFingerprint}`).waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+  await screenshot("08-historical-settlement", detail())
   await page.getByLabel("Hypothetical commission rate").fill(golden.alternativeCommission)
   const hypothesis = page.waitForResponse((response) => response.url().endsWith("/scenario") && response.request().method() === "POST")
   await button("Evaluate hypothetical scenario").click()
@@ -169,7 +181,10 @@ try {
   const rerun = await evaluated.json()
   assert.equal(rerun.recalculated.expectedMinor, golden.alternativeExpectedMinor)
   assert.equal(rerun.recalculated.differenceMinor, golden.alternativeDifferenceMinor)
-  await page.getByRole("region", { name: "Hypothetical result" }).waitFor()
+  const hypothetical = page.getByRole("region", { name: "Hypothetical result" })
+  await hypothetical.waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+  await screenshot("09-counterfactual", hypothetical)
   const after = await read(balancesUrl)
   assert.deepEqual(after.payments, before.payments)
   assert.deepEqual(after.invoices, before.invoices)
@@ -182,10 +197,13 @@ try {
   const source = await page.request.get(`${root}/imports/${historical.input.report.source.batchId}/original`)
   assert.equal(source.status(), 200)
   assert.match(source.headers()["content-disposition"], /^attachment/)
-  await button("Financial rules").click()
+  await navigateWorkspace(page, "Financial rules")
   await page.getByRole("heading", { name: "Rule version history" }).waitFor()
   assert.equal(await button("Save rule draft").count(), 0)
-  await button("Audit activity").click()
+  await page.getByRole("table").waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+  await screenshot("10-financial-rule-versions", page.getByRole("heading", { name: "Financial rules", exact: true }))
+  await navigateWorkspace(page, "Audit activity")
   await page.getByText("marketplace.cash-refund-confirmed", { exact: true }).waitFor()
   assert.deepEqual(errors, [])
   console.log("M6 Chromium: published rules, source imports, five golden payouts, investigation, deposit and refund, replay, counterfactual, auditor provenance and unchanged balances.")

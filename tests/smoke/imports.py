@@ -47,10 +47,10 @@ def compose(*arguments, **options):
     return subprocess.run(["docker", "compose", *arguments], capture_output=True, text=True, **options)
 
 
-def provision(is_admin):
+def provision(is_admin, organization_name="Synthetic import verification"):
     tag = secrets.token_hex(5)
     credentials = {"email": f"m3-{tag}@example.test", "password": secrets.token_hex(16) + "T9!"}
-    arguments = (["bootstrap-admin", "m3-" + tag, "Synthetic import verification", credentials["email"]]
+    arguments = (["bootstrap-admin", "m3-" + tag, organization_name, credentials["email"]]
                  if is_admin else ["create-user", credentials["email"]])
     result = compose("exec", "-T", "app", "dotnet", "LedgerLens.Api.dll", *arguments, input=credentials["password"] + "\n")
     if result.returncode:

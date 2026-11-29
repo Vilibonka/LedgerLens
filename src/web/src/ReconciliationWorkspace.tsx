@@ -1,5 +1,7 @@
+import { formatTimestamp } from "./financialDate"
 import { useEffect, useState, type FormEvent } from "react"
 import { Button } from "@/components/ui/button"
+import { PageHeader } from "./WorkspaceUi"
 import { formatTry } from "./financialMoney"
 import { ApiError, api } from "./sessionApi"
 
@@ -86,8 +88,8 @@ function message(error: unknown) {
   return "Reconciliation is unavailable. Try again."
 }
 
-export default function ReconciliationWorkspace({ organizationId, canStart, openInvestigation }: {
-  organizationId: string; canStart: boolean; openInvestigation: (caseId: string) => void
+export default function ReconciliationWorkspace({ organizationId, canStart, initialRunId, openInvestigation }: {
+  organizationId: string; canStart: boolean; initialRunId?: string; openInvestigation: (caseId: string) => void
 }) {
   const scope = `/organizations/${organizationId}`
   const endpoint = scope + "/reconciliation/runs"
@@ -96,7 +98,7 @@ export default function ReconciliationWorkspace({ organizationId, canStart, open
   const [runs, setRuns] = useState<Run[] | null>(null)
   const [historyPage, setHistoryPage] = useState(0)
   const [historyRevision, setHistoryRevision] = useState(0)
-  const [selected, setSelected] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(initialRunId ?? null)
   const [details, setDetails] = useState<Details | null>(null)
   const [resultPage, setResultPage] = useState(0)
   const [view, setView] = useState<"payments" | "invoices">("payments")
@@ -208,8 +210,8 @@ export default function ReconciliationWorkspace({ organizationId, canStart, open
   const original = (batch: string) => `/api/v1${scope}/imports/${batch}/original`
 
   return (
-    <main className="workspace finance-workspace reconciliation">
-      <h1>Reconciliation</h1>
+    <main id="workspace-content" tabIndex={-1} className="workspace finance-workspace reconciliation">
+      <PageHeader title="Reconciliation" />
       <p className="intro">Apply eligible bank payments using exact invoice references.</p>
       {canStart && <form className="status-panel import-form" onSubmit={(event) => void start(event)}>
         <label htmlFor="recon-account">Bank account</label>
@@ -231,12 +233,12 @@ export default function ReconciliationWorkspace({ organizationId, canStart, open
         <div className="panel-heading"><h2 id="run-history">Run history</h2></div>
         {runs === null && <p className="preview-note" role="status">Loading runs…</p>}
         {runs?.length === 0 && <p className="preview-note">No reconciliation runs saved.</p>}
-        {!!runs?.length && <div className="table-scroll">
+        {!!runs?.length && <div className="table-scroll" tabIndex={0}>
           <table className="financial-table">
-            <thead><tr><th>Completed</th><th>Bank account</th><th>Cutoff</th><th>Status</th><th>Allocated</th><th>Unresolved</th><th>Details</th></tr></thead>
+            <thead><tr><th scope="col">Completed</th><th scope="col">Bank account</th><th scope="col">Cutoff</th><th scope="col">Status</th><th scope="col">Allocated</th><th scope="col">Unresolved</th><th scope="col">Details</th></tr></thead>
             <tbody>{runs.slice(0, rowsPerPage).map((run) => (
               <tr key={run.id}>
-                <th scope="row">{new Date(run.completedAt).toLocaleString()}</th>
+                <th scope="row">{formatTimestamp(run.completedAt)}</th>
                 <td>{accounts?.find((value) => value.id === run.bankAccountId)?.displayName ?? run.bankAccountId}</td>
                 <td>{run.cutoff}</td><td>{run.status}</td><td>{run.allocations}</td><td>{run.unresolved}</td>
                 <td><Button onClick={() => inspect(run.id)}>Inspect run</Button></td>
@@ -265,10 +267,10 @@ export default function ReconciliationWorkspace({ organizationId, canStart, open
         {canStart && details.run.allocations > 0 &&
           <OpenAllocationReview key={details.run.id} endpoint={`${endpoint}/${details.run.id}/automatic-allocations`} open={openInvestigation} />}
         {quantity === 0 && <p className="preview-note">No records in this snapshot.</p>}
-        {quantity > 0 && <div className="table-scroll">
+        {quantity > 0 && <div className="table-scroll" tabIndex={0}>
           {view === "payments"
             ? <table className="financial-table">
-                <thead><tr><th>Payment</th><th>Invoice</th><th>Decision</th><th className="money">Allocated</th><th className="money">Payment remaining</th><th>Calculation evidence</th></tr></thead>
+                <thead><tr><th scope="col">Payment</th><th scope="col">Invoice</th><th scope="col">Decision</th><th scope="col" className="money">Allocated</th><th scope="col" className="money">Payment remaining</th><th scope="col">Calculation evidence</th></tr></thead>
                 <tbody>{details.outcome.transactions.slice(position, position + rowsPerPage).map((decision) => {
                   const payment = paymentById.get(decision.transactionId)
                   const invoice = decision.invoiceId ? invoiceById.get(decision.invoiceId) : undefined
@@ -299,7 +301,7 @@ export default function ReconciliationWorkspace({ organizationId, canStart, open
                 })}</tbody>
               </table>
             : <table className="financial-table">
-                <thead><tr><th>Invoice</th><th>Issuer</th><th className="money">Starting balance</th><th className="money">Allocated</th><th className="money">Outstanding</th><th>Source</th></tr></thead>
+                <thead><tr><th scope="col">Invoice</th><th scope="col">Issuer</th><th scope="col" className="money">Starting balance</th><th scope="col" className="money">Allocated</th><th scope="col" className="money">Outstanding</th><th scope="col">Source</th></tr></thead>
                 <tbody>{details.outcome.invoices.slice(position, position + rowsPerPage).map((balance) => {
                   const invoice = invoiceById.get(balance.invoiceId)
                   return <tr key={balance.invoiceId}>

@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { chromium } from "playwright"
+import { navigateWorkspace } from "./workspace.browser.mjs"
 
 const input = []
 for await (const chunk of process.stdin) input.push(chunk)
@@ -15,7 +16,7 @@ try {
   await page.getByLabel("Email").fill(settings.credentials.email)
   await page.getByLabel("Password").fill(settings.credentials.password)
   await page.getByRole("button", { name: "Sign in", exact: true }).click()
-  await page.getByRole("button", { name: "Data imports" }).click()
+  await navigateWorkspace(page, "Data imports")
 
   const xmlFile = join(settings.fixtures, "invoice-normal.xml")
   const xml = await readFile(xmlFile, "utf8")
@@ -25,7 +26,7 @@ try {
   await page.getByText(/1 accepted · 0 rejected/).waitFor()
   await page.getByRole("button", { name: "Confirm import" }).click()
   await page.getByRole("heading", { name: "Import confirmed" }).waitFor()
-  await page.getByRole("button", { name: "Invoices", exact: true }).click()
+  await navigateWorkspace(page, "Invoices")
   await page.getByLabel("Search reference").fill(invoiceNumber)
   await page.getByRole("button", { name: "Apply filters" }).click()
   await page.getByRole("row", { name: new RegExp(invoiceNumber) }).getByRole("button", { name: "Inspect" }).click()
@@ -36,7 +37,7 @@ try {
   const original = await download
   if (!original.suggestedFilename().endsWith(".xml")) throw new Error("The evidence download is not marked as XML.")
 
-  await page.getByRole("button", { name: "Data imports" }).click()
+  await navigateWorkspace(page, "Data imports")
   await page.getByLabel("File format").selectOption("bank-csv-v1")
   await page.getByLabel("Registered bank source").fill(settings.source)
   await page.getByLabel("Source file").setInputFiles(join(settings.fixtures, "bank-invalid.csv"))
@@ -55,7 +56,7 @@ try {
   await page.getByRole("button", { name: "View import history" }).click()
   await page.getByRole("heading", { name: "Import history" }).waitFor()
   await page.getByRole("link", { name: "Download original" }).first().waitFor()
-  await page.getByRole("button", { name: "Bank transactions", exact: true }).click()
+  await navigateWorkspace(page, "Bank transactions")
   await page.getByLabel("Direction").selectOption("outgoing")
   await page.getByRole("button", { name: "Apply filters" }).click()
   const negative = page.getByRole("row").filter({ has: page.getByRole("rowheader", { name: outgoingId, exact: true }) })

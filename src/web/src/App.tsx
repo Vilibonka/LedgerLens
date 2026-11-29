@@ -1,13 +1,18 @@
 import { useEffect, useState, type FormEvent } from "react"
 import { Button } from "@/components/ui/button"
-import FinancialWorkspace, { type FinancialView } from "./FinancialWorkspace"
-import InvestigationWorkspace, { type InvestigationView } from "./InvestigationWorkspace"
+import FinancialWorkspace from "./FinancialWorkspace"
+import InvestigationWorkspace from "./InvestigationWorkspace"
 import MarketplaceWorkspace, { FinancialRulesWorkspace } from "./MarketplaceWorkspace"
 import ImportWorkspace from "./ImportWorkspace"
 import ReconciliationWorkspace from "./ReconciliationWorkspace"
-import OrganizationDetails, { type OrganizationView } from "./OrganizationView"
-import { ApiError, api, postSession, roleLabels, type CurrentUser, type Membership } from "./sessionApi"
+import OrganizationDetails from "./OrganizationView"
+import { ApiError, api, postSession, type CurrentUser, type Membership } from "./sessionApi"
 import WorkspaceStatus from "./WorkspaceStatus"
+import Dashboard from "./Dashboard"
+import ReportingWorkspace from "./ReportingWorkspace"
+import WorkspaceShell, { Brand, ThemeSelector, type View } from "./WorkspaceShell"
+import { PageHeader } from "./WorkspaceUi"
+import type { Filters, ReportKind } from "./reportingModel"
 
 type Session =
   | { kind: "loading" | "anonymous" | "error" }
@@ -64,9 +69,9 @@ function Login({ onLogin }: { onLogin: () => Promise<void> }) {
 export default function App() {
   const [session, setSession] = useState<Session>({ kind: "loading" })
   const [organizationId, setOrganizationId] = useState<string | null>(null)
-  const [marketplaceRun, setMarketplaceRun] = useState<string>()
-  const [view, setView] = useState<"workspace" | OrganizationView | FinancialView | InvestigationView | "upload" | "reconciliation" | "marketplace" | "financial-rules">("workspace")
-  const [investigationId, setInvestigationId] = useState<string>()
+  const [view, setView] = useState<View>("dashboard")
+  const [reference, setReference] = useState<string>()
+  const [report, setReport] = useState<{ kind: ReportKind; filters: Filters }>({ kind: "invoices", filters: {} })
   const [publicStatus, setPublicStatus] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState(false)
@@ -84,141 +89,100 @@ export default function App() {
     setSession(await getSession())
   }
 
+  function navigate(next: View, id?: string) {
+    setReference(id)
+    setView(next)
+  }
+
+  function resetWorkspace() {
+    navigate("dashboard")
+    setReport({ kind: "invoices", filters: {} })
+  }
+
+  function openReport(kind: ReportKind, filters: Filters = {}) {
+    setReport({ kind, filters })
+    navigate("reports")
+  }
+
   async function logout() {
     setSigningOut(true)
     setSignOutError(false)
     try {
       await postSession("/auth/logout")
-      setSession({ kind: "anonymous" })
-      setView("workspace")
-      setOrganizationId(null)
-      setInvestigationId(undefined)
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
-        setSession({ kind: "anonymous" })
-      } else {
+      if (!(error instanceof ApiError && error.status === 401)) {
         setSignOutError(true)
+        return
       }
     } finally {
       setSigningOut(false)
     }
+    setSession({ kind: "anonymous" })
+    setOrganizationId(null)
+    resetWorkspace()
   }
 
-  const selected = session.kind === "authenticated"
-    ? session.memberships.find((membership) => membership.id === organizationId) ?? session.memberships[0]
-    : undefined
-  const detailView = view === "members" && selected?.role === "Administrator"
-    ? "members"
-    : view === "audit" && selected?.role === "Auditor" ? "audit" : null
+  if (session.kind !== "authenticated") return <>
+    <header className="site-header"><div className="site-header-content">
+      <Brand />
+      <div className="public-tools">
+        <ThemeSelector />
+        <button className="environment" type="button" onClick={() => setPublicStatus(!publicStatus)}>
+          {publicStatus ? "Sign in" : "Service status"}
+        </button>
+      </div>
+    </div></header>
+    {publicStatus ? <WorkspaceStatus /> : session.kind === "loading" ?
+      <main className="workspace" role="status">Checking your session…</main>
+      : session.kind === "anonymous" ? <Login onLogin={refreshAccess} />
+      : <main className="workspace"><div className="session-message" role="alert">
+        <p>The session could not be verified.</p><Button onClick={() => void refreshAccess()}>Try again</Button>
+      </div></main>}
+  </>
 
-  const canReadFinancial = Boolean(selected && selected.role !== "Administrator")
-  const financialView = canReadFinancial && (view === "imports" || view === "invoices" || view === "bank-transactions")
-    ? view : null
-  const reconciliationView = canReadFinancial && view === "reconciliation"
-  const investigationView = canReadFinancial && (view === "matching-review" || view === "discrepancies") ? view : null
-  const canUpload = view === "upload" && selected?.role === "FinanceAnalyst"
+  const selected = session.memberships.find((membership) => membership.id === organizationId) ?? session.memberships[0]
+  const canRead = selected && selected.role !== "Administrator"
+  const active = selected && (view === "financial-rules" || view === "members" && selected.role === "Administrator"
+    || view === "audit" && selected.role === "Auditor" || view === "upload" && selected.role === "FinanceAnalyst"
+    || canRead && view !== "members" && view !== "audit" && view !== "upload") ? view : "dashboard"
 
-  return (
-    <>
-      <header className="site-header">
-        <div className="site-header-content">
-          <div className="wordmark">
-            <span className="brand-mark" aria-hidden="true">LL</span>
-            LedgerLens
-          </div>
-          {session.kind === "authenticated"
-            ? <div className="user-controls">
-                <span>{session.user.email}</span>
-                <button type="button" onClick={() => void logout()} disabled={signingOut}>
-                  {signingOut ? "Signing out…" : "Sign out"}
-                </button>
-              </div>
-            : <button className="environment" type="button" onClick={() => setPublicStatus(!publicStatus)}>
-                {publicStatus ? "Sign in" : "Service status"}
-              </button>}
-        </div>
-      </header>
-      {session.kind === "loading" && !publicStatus && <main className="workspace" role="status">Checking your session…</main>}
-      {session.kind === "error" && !publicStatus && (
-        <main className="workspace">
-          <div className="session-message" role="alert">
-            <p>The session could not be verified.</p>
-            <Button onClick={() => void refreshAccess()}>Try again</Button>
+  function workspace() {
+    if (!selected) return <main className="workspace" id="workspace-content" tabIndex={-1}>
+      <PageHeader title="Dashboard">No organization access has been assigned.</PageHeader>
+    </main>
+    const scope = `/organizations/${selected.id}`
+    switch (active) {
+      case "dashboard": return canRead ? <Dashboard scope={scope} openReport={openReport} />
+        : <main className="workspace finance-workspace" id="workspace-content" tabIndex={-1}>
+          <PageHeader title="Organization overview">Manage membership and publish financial rules for {selected.name}.</PageHeader>
+          <div className="panel result-state">
+            <Button onClick={() => navigate("members")}>Manage members</Button>
+            <Button onClick={() => navigate("financial-rules")}>Manage financial rules</Button>
           </div>
         </main>
-      )}
-      {session.kind !== "authenticated" && publicStatus && <WorkspaceStatus />}
-      {session.kind === "anonymous" && !publicStatus && <Login onLogin={refreshAccess} />}
-      {session.kind === "authenticated" && (
-        <>
-          {signOutError && <p className="session-error" role="alert">Sign-out failed. Try again.</p>}
-          <div className="context-bar">
-            {selected && (
-              <div className="organization-control">
-                <label htmlFor="organization">Organization</label>
-                <select id="organization" value={selected.id} onChange={(event) => {
-                  setOrganizationId(event.target.value)
-                  setView("workspace")
-                  setInvestigationId(undefined)
-                }}>
-                  {session.memberships.map((membership) => (
-                    <option value={membership.id} key={membership.id}>{membership.name}</option>
-                  ))}
-                </select>
-                <span>{roleLabels[selected.role]}</span>
-              </div>
-            )}
-            <nav aria-label="Workspace">
-              <button type="button" aria-current={detailView === null && !financialView && !canUpload && !reconciliationView && !investigationView && view !== "marketplace" && view !== "financial-rules" ? "page" : undefined}
-                onClick={() => setView("workspace")}>Workspace</button>
-              {selected?.role === "FinanceAnalyst" &&
-                <button type="button" aria-current={canUpload ? "page" : undefined} onClick={() => setView("upload")}>Data imports</button>}
-              {selected && <button type="button" aria-current={view === "financial-rules" ? "page" : undefined}
-                onClick={() => setView("financial-rules")}>Financial rules</button>}
-              {canReadFinancial && <>
-                <button type="button" aria-current={view === "marketplace" ? "page" : undefined}
-                  onClick={() => { setMarketplaceRun(undefined); setView("marketplace") }}>Marketplace</button>
-                <button type="button" aria-current={reconciliationView ? "page" : undefined} onClick={() => setView("reconciliation")}>Reconciliation</button>
-                <button type="button" aria-current={investigationView === "matching-review" ? "page" : undefined}
-                  onClick={() => { setInvestigationId(undefined); setView("matching-review") }}>Matching review</button>
-                <button type="button" aria-current={investigationView === "discrepancies" ? "page" : undefined}
-                  onClick={() => { setInvestigationId(undefined); setView("discrepancies") }}>Discrepancies</button>
-                <button type="button" aria-current={financialView === "imports" ? "page" : undefined} onClick={() => setView("imports")}>Import history</button>
-                <button type="button" aria-current={financialView === "invoices" ? "page" : undefined} onClick={() => setView("invoices")}>Invoices</button>
-                <button type="button" aria-current={financialView === "bank-transactions" ? "page" : undefined} onClick={() => setView("bank-transactions")}>Bank transactions</button>
-              </>}
-              {selected?.role === "Administrator" &&
-                <button type="button" aria-current={detailView === "members" ? "page" : undefined}
-                  onClick={() => setView("members")}>Members</button>}
-              {selected?.role === "Auditor" &&
-                <button type="button" aria-current={detailView === "audit" ? "page" : undefined}
-                  onClick={() => setView("audit")}>Audit activity</button>}
-            </nav>
-          </div>
-          {!selected && <p className="session-error" role="status">No organization access has been assigned.</p>}
-          {selected && view === "financial-rules"
-            ? <FinancialRulesWorkspace key={selected.id} organizationId={selected.id} role={selected.role} />
-            : selected && canReadFinancial && view === "marketplace"
-              ? <MarketplaceWorkspace key={`${selected.id}/${marketplaceRun ?? ""}`} organizationId={selected.id}
-                  role={selected.role} initialRunId={marketplaceRun} />
-              : selected && detailView
-            ? <OrganizationDetails key={`${selected.id}/${detailView}`} organizationId={selected.id}
-                view={detailView} refreshAccess={() => void refreshAccess()} />
-            : selected && canUpload
-              ? <ImportWorkspace key={selected.id} organizationId={selected.id} openHistory={() => setView("imports")} />
-              : selected && financialView
-                ? <FinancialWorkspace key={`${selected.id}/${financialView}`} organizationId={selected.id}
-                    view={financialView} refreshAccess={() => void refreshAccess()} />
-                : selected && reconciliationView
-                  ? <ReconciliationWorkspace key={selected.id} organizationId={selected.id} canStart={selected.role === "FinanceAnalyst"}
-                      openInvestigation={(caseId) => { setInvestigationId(caseId); setView("discrepancies") }} />
-                  : selected && investigationView
-                    ? <InvestigationWorkspace key={`${selected.id}/${investigationView}/${investigationId ?? ""}`} organizationId={selected.id}
-                        view={investigationView} role={selected.role} initialCaseId={investigationId}
-                        openMarketplace={(runId) => { setMarketplaceRun(runId); setView("marketplace") }} />
-                    : <WorkspaceStatus />}
-        </>
-      )}
-    </>
-  )
+      case "reports": return <ReportingWorkspace key={report.kind} scope={scope} role={selected.role} kind={report.kind} initialFilters={report.filters}
+        changeKind={(kind) => {
+          openReport(kind)
+          requestAnimationFrame(() => document.getElementById("report-kind")?.focus())
+        }} openCase={(id) => navigate("discrepancies", id)} openSettlement={(id) => navigate("marketplace", id)}
+        openRun={(id) => navigate("reconciliation", id)} />
+      case "financial-rules": return <FinancialRulesWorkspace organizationId={selected.id} role={selected.role} />
+      case "marketplace": return <MarketplaceWorkspace key={reference} organizationId={selected.id} role={selected.role} initialRunId={reference} />
+      case "members": case "audit": return <OrganizationDetails key={active} view={active} organizationId={selected.id} refreshAccess={() => void refreshAccess()} />
+      case "upload": return <ImportWorkspace organizationId={selected.id} openHistory={() => navigate("imports")} />
+      case "imports": case "invoices": case "bank-transactions":
+        return <FinancialWorkspace key={active} organizationId={selected.id} view={active} refreshAccess={() => void refreshAccess()} />
+      case "reconciliation": return <ReconciliationWorkspace key={reference} organizationId={selected.id} canStart={selected.role === "FinanceAnalyst"}
+        initialRunId={reference} openInvestigation={(id) => navigate("discrepancies", id)} />
+      case "matching-review": case "discrepancies":
+        return <InvestigationWorkspace key={`${active}/${reference ?? ""}`} view={active} organizationId={selected.id}
+          role={selected.role} initialCaseId={reference} openMarketplace={(id) => navigate("marketplace", id)} />
+    }
+  }
+
+  return <WorkspaceShell user={session.user} memberships={session.memberships} selected={selected} view={active} navigate={navigate}
+    onOrganization={(id) => { setOrganizationId(id); resetWorkspace() }} onLogout={() => void logout()} signingOut={signingOut}>
+    {signOutError && <p className="session-error" role="alert">Sign-out failed. Try again.</p>}
+    <div key={selected?.id}>{workspace()}</div>
+  </WorkspaceShell>
 }

@@ -1,5 +1,7 @@
+import { formatTimestamp } from "./financialDate"
 import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
+import { PageHeader, Pagination, StatusBadge, TableScroll } from "./WorkspaceUi"
 import { ApiError, api, roleLabels, type Role } from "./sessionApi"
 
 export type OrganizationView = "members" | "audit"
@@ -23,16 +25,19 @@ type Result =
   | { kind: "members"; records: Member[] }
   | { kind: "audit"; records: AuditEvent[] }
 
+const pageSize = 25
+
 export default function OrganizationDetails({ organizationId, view, refreshAccess }: {
   organizationId: string
   view: OrganizationView
   refreshAccess: () => void
 }) {
   const [result, setResult] = useState<Result>({ kind: "loading" })
+  const [page, setPage] = useState(1)
 
   useEffect(() => {
     const controller = new AbortController()
-    const path = `/organizations/${organizationId}/${view}`
+    const path = `/organizations/${organizationId}/${view}?limit=${pageSize + 1}&offset=${(page - 1) * pageSize}`
     const request = { signal: controller.signal }
     async function load() {
       try {
@@ -47,11 +52,11 @@ export default function OrganizationDetails({ organizationId, view, refreshAcces
     }
     void load()
     return () => controller.abort()
-  }, [organizationId, view])
+  }, [organizationId, view, page])
 
   return (
-    <main className="workspace">
-      <h1>{view === "members" ? "Members" : "Audit activity"}</h1>
+    <main id="workspace-content" tabIndex={-1} className="workspace">
+      <PageHeader title={view === "members" ? "Members" : "Audit activity"} />
       {result.kind === "loading" && <p className="intro" role="status">Loading records…</p>}
       {result.kind === "error" && (
         <div className="session-message" role="alert">
@@ -62,26 +67,23 @@ export default function OrganizationDetails({ organizationId, view, refreshAcces
           <Button onClick={refreshAccess}>Refresh access</Button>
         </div>
       )}
-      {result.kind === "members" && (
-        <ul className="status-panel records">
-          {result.records.map((record) => (
-            <li className="service-row" key={record.userId}>
-              <span>{record.email}</span><span className="service-status">{roleLabels[record.role]}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {result.kind === "audit" && (result.records.length === 0
-        ? <p className="intro">No organization activity has been recorded.</p>
-        : <ul className="status-panel records">
-            {result.records.map((record) => (
-              <li className="service-row" key={record.id}>
-                <div><h3>{record.action}</h3>{record.resourceId && <p>{record.resourceId}</p>}</div>
-                <time dateTime={record.occurredAt}>{new Date(record.occurredAt).toLocaleString()}</time>
-              </li>
-            ))}
-          </ul>
-      )}
+      {(result.kind === "members" || result.kind === "audit") && <section className="panel">
+        {result.records.length === 0 ? <p className="result-state" role="status">No records on this page.</p>
+          : result.kind === "members" ? <TableScroll label="Organization members"><table className="financial-table">
+            <thead><tr><th scope="col">Email</th><th scope="col">Organization role</th></tr></thead>
+            <tbody>{result.records.slice(0, pageSize).map((record) => <tr key={record.userId}>
+              <th scope="row">{record.email}</th><td><StatusBadge>{roleLabels[record.role]}</StatusBadge></td>
+            </tr>)}</tbody>
+          </table></TableScroll> : <TableScroll label="Organization audit events"><table className="financial-table">
+            <thead><tr><th scope="col">Event</th><th scope="col">Resource</th><th scope="col">Recorded</th></tr></thead>
+            <tbody>{result.records.slice(0, pageSize).map((record) => <tr key={record.id}>
+              <th scope="row">{record.action}</th><td>{record.resourceId ?? "—"}</td>
+              <td><time dateTime={record.occurredAt}>{formatTimestamp(record.occurredAt)}</time></td>
+            </tr>)}</tbody>
+          </table></TableScroll>}
+        {(page > 1 || result.records.length > pageSize) && <Pagination page={page} hasNext={result.records.length > pageSize}
+          setPage={(next) => { setResult({ kind: "loading" }); setPage(next) }} />}
+      </section>}
     </main>
   )
 }

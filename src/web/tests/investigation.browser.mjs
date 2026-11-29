@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { readFile, readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { chromium } from "playwright"
+import { navigateWorkspace } from "./workspace.browser.mjs"
 
 const chunks = []
 for await (const chunk of process.stdin) chunks.push(chunk)
@@ -38,7 +39,7 @@ try {
   }
 
   async function openInvestigation(view, classification, expected) {
-    await button(view).click()
+    await navigateWorkspace(page, view)
     await page.getByLabel("Classification").selectOption(classification.replaceAll(" ", ""))
     const match = page.getByRole("row").filter({ has: button(classification) })
     await (expected ? match.filter({ hasText: expected }) : match).getByRole("button", { name: classification }).click()
@@ -58,6 +59,12 @@ try {
     }
     await button("Review allocation").click()
     const dialog = page.getByRole("dialog", { name: "Allocate" })
+    await dialog.waitFor()
+    assert.equal(await page.evaluate(() => document.activeElement.id), "decision-reason")
+    await page.keyboard.press("Escape")
+    await dialog.waitFor({ state: "hidden" })
+    assert.equal(await button("Review allocation").evaluate((control) => document.activeElement === control), true)
+    await button("Review allocation").click()
     await dialog.getByLabel("Reason").fill(reason)
     const request = page.waitForRequest((value) => value.method() === "POST" && value.url().endsWith("/decisions"))
     await dialog.getByRole("button", { name: "Record decision" }).click()
@@ -80,14 +87,14 @@ try {
 
   await page.goto(settings.origin)
   await signIn("FinanceAnalyst")
-  await button("Data imports").click()
+  await navigateWorkspace(page, "Data imports")
   const files = await readdir(settings.directory)
   for (const file of files.filter((name) => name.endsWith(".xml")).sort()) await importFile(file, 1)
   await page.getByLabel("File format").selectOption("bank-csv-v1")
   await page.getByLabel("Registered bank source").fill(golden.bankSource)
   await importFile("investigation-bank.csv", golden.bankRows)
 
-  await button("Reconciliation").click()
+  await navigateWorkspace(page, "Reconciliation")
   await page.getByLabel("Bank account").selectOption(settings.account)
   await page.getByLabel("Business cutoff").fill(golden.cutoff)
   const runResponse = page.waitForResponse((value) => value.request().method() === "POST" && value.url().endsWith("/runs"))
@@ -110,7 +117,7 @@ try {
   if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth))
     throw new Error("The investigation view escapes the mobile viewport.")
 
-  await button("Reconciliation").click()
+  await navigateWorkspace(page, "Reconciliation")
   await button("Inspect run").first().click()
   await exact("Request review of an automatic allocation").click()
   const automatic = page.getByLabel("Automatic allocation")
@@ -159,7 +166,7 @@ try {
   assert.equal(await button("Resolve investigation").count(), 0)
   const denied = await repeatFromBrowser(split)
   assert.equal(denied.status, 403)
-  await button("Audit activity").click()
+  await navigateWorkspace(page, "Audit activity")
   await exact("investigation.Allocate").first().waitFor()
   assert.deepEqual(errors, [])
   console.log("Chromium verified analyst imports and matching, candidate comparison, one-to-many and many-to-one reviewer allocations, a partial reversal, retries, and auditor provenance.")

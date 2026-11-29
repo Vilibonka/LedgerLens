@@ -1,5 +1,7 @@
+import { formatTimestamp } from "./financialDate"
 import { useEffect, useState, type FormEvent } from "react"
 import { Button } from "@/components/ui/button"
+import { PageHeader, Pagination } from "./WorkspaceUi"
 import { formatTry } from "./financialMoney"
 import { ApiError, api, type Role } from "./sessionApi"
 
@@ -104,12 +106,7 @@ function SourceLink({ root, batch, text }: { root: string; batch: string; text: 
   return <a href={`/api/v1${root}/imports/${batch}/original`}>{text}</a>
 }
 
-function Pager({ page, next, move }: { page: number; next: boolean; move: (page: number) => void }) {
-  return <div className="financial-filters">
-    <Button disabled={page === 0} onClick={() => move(page - 1)}>Previous</Button>
-    <Button disabled={!next} onClick={() => move(page + 1)}>Next</Button>
-  </div>
-}
+
 
 function Status({ busy, error, notice }: { busy?: boolean; error?: string; notice?: string }) {
   return <>{busy && <p role="status">Working…</p>}{error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}</>
@@ -149,8 +146,8 @@ export function FinancialRulesWorkspace({ organizationId, role }: { organization
     finally { setBusy(false) }
   }
 
-  return <main className="workspace finance-workspace">
-    <h1>Financial rules</h1>
+  return <main id="workspace-content" tabIndex={-1} className="workspace finance-workspace">
+    <PageHeader title="Financial rules">Review effective dates, rule versions and publication history.</PageHeader>
     {role === "Administrator" && <form className="panel marketplace-form" onSubmit={(event) => void save(event)}>
       <h2>Create rule draft</h2>
       <div className="marketplace-fields">
@@ -172,21 +169,21 @@ export function FinancialRulesWorkspace({ organizationId, role }: { organization
       <h2>Rule version history</h2>
       {!rules ? <p role="status">Loading rule versions…</p> : "error" in rules ? <p role="alert">{rules.error}</p>
         : rules.value.length === 0 ? <p>No rule versions are visible.</p> : <>
-          <div className="table-scroll"><table>
-            <thead><tr><th>Scope and version</th><th>Effective interval</th><th>Terms</th><th>Publication</th></tr></thead>
+          <div className="table-scroll" tabIndex={0}><table className="financial-table">
+            <thead><tr><th scope="col">Scope and version</th><th scope="col">Effective interval</th><th scope="col">Terms</th><th scope="col">Publication</th></tr></thead>
             <tbody>{rules.value.slice(0, pageSize).map((rule) => <tr key={rule.id}>
               <td><strong>{rule.marketplace} · {label(rule.kind)}</strong><br /><code>{rule.id}</code>
                 {rule.supersedesId && <p>Supersedes <code>{rule.supersedesId}</code></p>}</td>
               <td>{rule.start} → {rule.effectiveEnd ?? "Open-ended"}{rule.replaced && <p>Replaced in the current catalogue</p>}</td>
               <td>{rule.rate ?? money(rule.fixedMinor)} · {label(rule.basis)} · {label(rule.rounding)}<p>{rule.reason}</p></td>
-              <td>{rule.publishedAt ? <>{new Date(rule.publishedAt).toLocaleString()}<br />{rule.publishedBy}</> : <>
+              <td>{rule.publishedAt ? <>{formatTimestamp(rule.publishedAt)}<br />{rule.publishedBy}</> : <>
                 Draft {role === "Administrator" && <Button disabled={busy} aria-label={`Publish ${rule.kind} rule`} onClick={() => void perform(async () => {
                   await post(`${root}/drafts/${rule.id}/publish`)
                   return "Rule version published."
                 })}>Publish</Button>}</>}</td>
             </tr>)}</tbody>
           </table></div>
-          <Pager page={page} next={rules.value.length > pageSize} move={setPage} />
+          <Pagination page={page + 1} hasNext={rules.value.length > pageSize} setPage={(next) => setPage(next - 1)} />
         </>}
     </section>
   </main>
@@ -210,8 +207,8 @@ export default function MarketplaceWorkspace({ organizationId, role, initialRunI
     setTab(next); setPage(0); setSelected(undefined); setRunId(undefined)
   }
 
-  return <main className="workspace finance-workspace">
-    <h1>{labels[tab]}</h1>
+  return <main id="workspace-content" tabIndex={-1} className="workspace finance-workspace">
+    <PageHeader title={labels[tab]} />
     <nav className="financial-filters" aria-label="Marketplace">
       {(Object.keys(labels) as Tab[]).map((item) => <Button key={item} aria-current={tab === item ? "page" : undefined}
         onClick={() => select(item)}>{labels[item]}</Button>)}
@@ -221,19 +218,19 @@ export default function MarketplaceWorkspace({ organizationId, role, initialRunI
     {tab === "History" && <>
       {!runs ? <p role="status">Loading saved calculations…</p> : "error" in runs ? <p role="alert">{runs.error}</p>
         : runs.value.length === 0 ? <p>No calculations have been saved.</p> : <section className="panel marketplace-form">
-          <div className="table-scroll"><table><thead><tr><th>Settlement</th><th>Merchant</th><th>Cutoff</th><th>Captured</th><th>Evidence</th></tr></thead>
+          <div className="table-scroll" tabIndex={0}><table className="financial-table"><thead><tr><th scope="col">Settlement</th><th scope="col">Merchant</th><th scope="col">Cutoff</th><th scope="col">Captured</th><th scope="col">Evidence</th></tr></thead>
             <tbody>{runs.value.slice(0, pageSize).map((run) => <tr key={run.id}>
               <td>{run.marketplace} / {run.settlementKey}</td><td>{run.merchant}</td><td>{run.cutoff}</td>
-              <td>{new Date(run.completedAt).toLocaleString()}</td><td><Button onClick={() => setRunId(run.id)}>Inspect calculation</Button></td>
+              <td>{formatTimestamp(run.completedAt)}</td><td><Button onClick={() => setRunId(run.id)}>Inspect calculation</Button></td>
             </tr>)}</tbody></table></div>
-          <Pager page={page} next={runs.value.length > pageSize} move={setPage} />
+          <Pagination page={page + 1} hasNext={runs.value.length > pageSize} setPage={(next) => setPage(next - 1)} />
         </section>}
     </>}
     {tab !== "History" && tab !== "Balances" && <>
       {!rows ? <p role="status">Loading marketplace records…</p> : "error" in rows ? <p role="alert">{rows.error}</p>
         : rows.value.length === 0 ? <p>No {labels[tab].toLowerCase()} have been imported.</p> : <section className="panel marketplace-form">
-          <div className="table-scroll"><table><thead><tr><th>Source record</th><th>Marketplace / merchant</th><th>Event date</th>
-            <th className="money">Reported amount</th><th>Evidence</th><th>Review</th></tr></thead>
+          <div className="table-scroll" tabIndex={0}><table className="financial-table"><thead><tr><th scope="col">Source record</th><th scope="col">Marketplace / merchant</th><th scope="col">Event date</th>
+            <th scope="col" className="money">Reported amount</th><th scope="col">Evidence</th><th scope="col">Review</th></tr></thead>
             <tbody>{rows.value.slice(0, pageSize).map((record) => <tr key={record.id}>
               <td>{record.key}{record.orderKey && <p>Order {record.orderKey}</p>}{record.settlementKey && <p>Settlement {record.settlementKey}</p>}</td>
               <td>{record.marketplace} / {record.merchant}</td><td>{record.eventDate}</td>
@@ -245,7 +242,7 @@ export default function MarketplaceWorkspace({ organizationId, role, initialRunI
                   role === "Reviewer" && record.refundMode === "Cash" && !record.decisionAction)
                   && <Button onClick={() => setSelected(record)}>{record.kind === "Refund" ? "Review cash refund" : "Calculate settlement"}</Button>}</td>
             </tr>)}</tbody></table></div>
-          <Pager page={page} next={rows.value.length > pageSize} move={setPage} />
+          <Pagination page={page + 1} hasNext={rows.value.length > pageSize} setPage={(next) => setPage(next - 1)} />
         </section>}
     </>}
     {selected && selected.kind !== "Refund" && <Capture key={selected.id} base={base} record={selected} accounts={accountOptions}
@@ -317,20 +314,20 @@ function HistoricalBalance({ base, accounts }: { base: string; accounts: Account
       <Button type="submit">Reconstruct balances</Button>
     </form>
     {query && (!rows ? <p role="status">Reconstructing balances…</p> : "error" in rows ? <p role="alert">{rows.error}</p> : <>
-      <p>Recorded through {new Date(rows.value.recordedCutoff).toLocaleString()}</p>
+      <p>Recorded through {formatTimestamp(rows.value.recordedCutoff)}</p>
       {([["Organization invoices", rows.value.invoices], ["Account payments", rows.value.payments]] as const).map(([title, values]) => <section key={title}>
         <h2>{title}</h2>
-        {values.length === 0 ? <p>No records meet these cutoffs.</p> : <div className="table-scroll"><table>
-          <thead><tr><th>Reference</th><th>Event date</th><th className="money">Original</th><th className="money">Remaining</th></tr></thead>
+        {values.length === 0 ? <p>No records meet these cutoffs.</p> : <div className="table-scroll" tabIndex={0}><table className="financial-table">
+          <thead><tr><th scope="col">Reference</th><th scope="col">Event date</th><th scope="col" className="money">Original</th><th scope="col" className="money">Remaining</th></tr></thead>
           <tbody>{values.map((row) => <tr key={row.id}><td>{row.key}</td><td>{row.eventDate}</td>
             <td className="money">{formatTry(row.originalMinor)}</td><td className="money">{formatTry(row.remainingMinor)}</td></tr>)}</tbody>
         </table></div>}
       </section>)}
       <section>
         <h2>Marketplace settlement and cash history</h2>
-        {rows.value.marketplace.length === 0 ? <p>No marketplace records meet these cutoffs.</p> : <div className="table-scroll"><table>
-          <thead><tr><th>Reference</th><th>Event date</th><th className="money">Reported</th>
-            <th className="money">Confirmed by bank</th><th className="money">Receivable</th></tr></thead>
+        {rows.value.marketplace.length === 0 ? <p>No marketplace records meet these cutoffs.</p> : <div className="table-scroll" tabIndex={0}><table className="financial-table">
+          <thead><tr><th scope="col">Reference</th><th scope="col">Event date</th><th scope="col" className="money">Reported</th>
+            <th scope="col" className="money">Confirmed by bank</th><th scope="col" className="money">Receivable</th></tr></thead>
           <tbody>{rows.value.marketplace.map((row) => <tr key={row.id}>
             <td>{row.marketplace} / {row.merchant} / {row.key} · {row.kind === "Refund" ? "Cash refund" : "Settlement"}</td>
             <td>{row.eventDate}</td><td className="money">{formatTry(row.reportedMinor)}</td>
@@ -365,7 +362,7 @@ function CalculationDetail({ root, runId, role }: { root: string; runId: string;
   return <section className="panel marketplace-form" aria-label="Settlement calculation breakdown">
     <h2>Settlement calculation breakdown</h2>
     <p>{run.marketplace} / {run.merchant} / {run.settlementKey} · {policy}</p>
-    <p>Business cutoff {input.businessCutoff} · Recorded through {new Date(input.recordedCutoff).toLocaleString()}</p>
+    <p>Business cutoff {input.businessCutoff} · Recorded through {formatTimestamp(input.recordedCutoff)}</p>
     {input.historicalRecordedCutoff && <p>Historical capture for evidence review.</p>}
     <Totals outcome={outcome} />
     <h3>Confirmed source values</h3>
@@ -392,15 +389,15 @@ function CalculationDetail({ root, runId, role }: { root: string; runId: string;
     </details>
     <h3>Expected components and applied rules</h3>
     <Components outcome={outcome} rules={input.rules} />
-    {outcome.attribution.length > 0 && <><h3>Discrepancy attribution</h3><div className="table-scroll"><table>
-      <thead><tr><th>Component</th><th>Source</th><th>Expected</th><th>Impact on net</th><th>Evidence needed</th></tr></thead>
-      <tbody>{outcome.attribution.map((row) => <tr key={row.category}><td>{label(row.category)}</td><td>{money(row.sourceMinor)}</td>
-        <td>{money(row.expectedMinor)}</td><td>{money(row.impactMinor)}</td><td>{row.evidence}</td></tr>)}</tbody>
+    {outcome.attribution.length > 0 && <><h3>Discrepancy attribution</h3><div className="table-scroll" tabIndex={0}><table className="financial-table">
+      <thead><tr><th scope="col">Component</th><th scope="col" className="money">Source</th><th scope="col" className="money">Expected</th><th scope="col" className="money">Impact on net</th><th scope="col">Evidence needed</th></tr></thead>
+      <tbody>{outcome.attribution.map((row) => <tr key={row.category}><td>{label(row.category)}</td><td className="money">{money(row.sourceMinor)}</td>
+        <td className="money">{money(row.expectedMinor)}</td><td className="money">{money(row.impactMinor)}</td><td>{row.evidence}</td></tr>)}</tbody>
     </table></div></>}
     <Evidence items={[...input.contradictoryEvidence, ...outcome.missingEvidence]} />
     <h3>Bank reconciliation</h3>
     <p>{label(outcome.bankStatus)} at capture</p>
-    {decisions.map((item) => <p key={item.id}>Confirmed {formatTry(item.amountMinor)} · {new Date(item.decidedAt).toLocaleString()} · {item.reason}</p>)}
+    {decisions.map((item) => <p key={item.id}>Confirmed {formatTry(item.amountMinor)} · {formatTimestamp(item.decidedAt)} · {item.reason}</p>)}
     {role === "Reviewer" && !input.historicalRecordedCutoff && decisions.length === 0 && outcome.bankStatus === "EligibleDeposit" && outcome.expectedMinor !== null && input.report && input.deposits[0] &&
       <BankDecision root={root} recordId={input.report.source.id} run={run} bankId={input.deposits[0].source.id}
         onSaved={() => refresh((current) => current + 1)} />}
@@ -413,10 +410,10 @@ function CalculationDetail({ root, runId, role }: { root: string; runId: string;
 }
 
 function Totals({ outcome }: { outcome: Outcome }) {
-  return <dl className="source-details">
-    <dt>Expected settlement</dt><dd>{money(outcome.expectedMinor)}</dd>
-    <dt>Reported settlement</dt><dd>{money(outcome.actualMinor)}</dd>
-    <dt>Signed discrepancy</dt><dd>{money(outcome.differenceMinor)}</dd>
+  return <dl className="investigation-metrics">
+    <div><dt>Expected settlement</dt><dd>{money(outcome.expectedMinor)}</dd></div>
+    <div><dt>Reported settlement</dt><dd>{money(outcome.actualMinor)}</dd></div>
+    <div><dt>Signed discrepancy</dt><dd>{money(outcome.differenceMinor)}</dd></div>
   </dl>
 }
 
@@ -425,8 +422,8 @@ function Evidence({ items }: { items: string[] }) {
 }
 
 function Components({ outcome, rules }: { outcome: Outcome; rules: Detail["input"]["rules"] }) {
-  return outcome.components.length > 0 ? <div className="table-scroll"><table>
-    <thead><tr><th>Component</th><th>Source key</th><th>Basis</th><th>Rate / rounding</th><th className="money">Amount</th><th>Rule version</th></tr></thead>
+  return outcome.components.length > 0 ? <div className="table-scroll" tabIndex={0}><table className="financial-table">
+    <thead><tr><th scope="col">Component</th><th scope="col">Source key</th><th scope="col">Basis</th><th scope="col">Rate / rounding</th><th scope="col" className="money">Amount</th><th scope="col">Rule version</th></tr></thead>
     <tbody>{outcome.components.map((component) => {
       const rule = rules.find((entry) => entry.id === component.ruleId)
       return <tr key={`${component.kind}/${component.reference}/${component.hypothetical}`}>
@@ -474,8 +471,9 @@ function ScenarioForm({ base, detail }: { base: string; detail: Detail }) {
       <Button type="submit" disabled={busy}>Evaluate hypothetical scenario</Button>
     </form>
     <Status busy={busy} error={error} />
-    {scenario && <section className="panel marketplace-form" aria-label="Hypothetical result">
+    {scenario && <section className="panel marketplace-form scenario-panel" aria-label="Hypothetical result">
       <h3>Hypothetical result</h3>
+      <p className="scenario-notice">Read-only scenario. Values describe the selected assumptions.</p>
       <Totals outcome={scenario.recalculated} />
       <p>Change from original expected settlement <strong>{money(scenario.expectedChangeMinor)}</strong></p>
       <Components outcome={scenario.recalculated} rules={scenario.changes.alternativeRule

@@ -37,6 +37,42 @@ The [M5 investigation contract](INVESTIGATIONS.md) defines evidence scoring, dis
 - M6 uses the [synthetic marketplace contract](TEMPORAL_FINANCIAL_RULES.md) and [versioned input format](INGESTION.md#synthetic-marketplace-csv-v1). Its bank decision consumes the same protected credit capacity as invoice reconciliation. Cash debits use their own confirmation evidence.
 - Derive invoice totals, received and reconciled funds, unmatched and outstanding balances, discrepancy counts and age, run history, and import statistics from persisted records. Define cohorts and calculations. The reconciliation rate is confirmed net allocation divided by eligible incoming funds in the selected bank booking period. Show no rate when the denominator is zero.
 
+### M7 operational metrics
+
+One repeatable-read PostgreSQL snapshot supplies each overview and report response. All money is TRY. PostgreSQL sums integer amounts as exact numeric values. The API encodes integral minor units as strings, and the UI inserts the decimal point without floating-point conversion.
+
+| Dashboard metric | Population and calculation |
+|---|---|
+| Total invoice amount | Original payable amounts across organization TRY invoices. |
+| Outstanding invoices | Current invoice balance, defaulting to the original payable amount for invoices without a posting. Outstanding aging uses source due dates and the current UTC day. Buckets are due today or later, 1–30, 31–60, 61+ days overdue and unknown due date. |
+| Eligible inflows | Positive TRY credits linked to the registered account, currency and bank source. The optional account and inclusive booking-date range filter this population. |
+| Net reconciled | Eligible credit amount minus current available capacity. The shared bank projection combines invoice allocations, compensating reversals, and confirmed settlement deposits. Cash refunds are separate debits. Settlement-funded refunds affect the payout calculation. |
+| Unallocated funds | Remaining eligible credit capacity. A credit without a posting contributes its full amount. |
+| Reconciliation rate | Net reconciled divided by eligible inflows in the same cohort, rounded to two decimal places for display with ties to even. A zero denominator yields unavailable. |
+| Received vs. reconciled | Current bank balances grouped by credit booking month. The chart shows observed months within the selected cohort and a window of up to 12 calendar months ending on the selected through date or current UTC day. The exact amounts are available in the chart table. |
+| Open discrepancies | One count per unresolved case in the current workflow, including evidence requests. Age uses the first opening UTC date and buckets of 0–7, 8–30 and 31+ days. |
+| Outstanding on open invoice cases | Current outstanding balances of distinct invoice IDs identified by the latest observation of an open case. Multiple observations, accounts and related cases referencing the same invoice contribute at most one balance. Bank-only or unidentified cases remain in the count. |
+| Marketplace settlement exposure | Sum of absolute reported-minus-expected gaps for source settlements with a known comparison. Each imported settlement contributes once through its most recent saved live calculation matching the retained source, marketplace, merchant and account. Historical captures and hypothetical scenarios stay outside this metric. Coverage is shown next to the amount, and zero comparable settlements yields unavailable. |
+| Import validation | Confirmed batch count and inserted and duplicate rows from retained statistics. Older batches missing statistics are counted separately. Reused identical files retain the original batch, and rejected previews are outside the batch population. |
+
+The account and booking filters apply to the bank metrics only. Invoice, discrepancy, marketplace and import metrics on the overview show the whole organization. A booking range selects source credits whose balances are observed in the current database snapshot. M6 historical reconstruction remains available through Marketplace under Historical balances, with explicit business and recorded-time cutoffs.
+
+### M7 reports and CSV
+
+| Report | Inclusive date field | Additional filters and scope |
+|---|---|---|
+| Invoice reconciliation | Source issue date | Open, partial or paid current balances. |
+| Outstanding invoices | Source issue date | Open or partial invoices with a positive remaining balance. |
+| Unallocated bank funds | Source booking date | Bank account and unallocated or partial eligible credits with available funds. |
+| Open discrepancies | First opened UTC day | Account, type and current open or evidence-requested status. Expected, observed and signed values come from the latest case evidence. Case monetary totals are suppressed because cases can describe the same financial event. |
+| Marketplace settlement differences | Source settlement date | Account, exact marketplace key and comparison status. The source supplies the reported amount. Saved live evidence supplies the expected and signed values when available. Amount totals disclose how many values are known. |
+| Reconciliation activity | Run completion UTC day | Account and saved run outputs, including historical captures. Business cutoff is a separate column. Activity counts describe individual run results. |
+| Import validation | Batch recorded UTC day | Status distinguishes batches with retained statistics from older batches with unavailable statistics. |
+
+The organization route selects the tenant. A supplied account must belong to that organization. Reports offer oldest and newest ordering with a stable ID tie-breaker. Totals cover the full filtered result across pages. A report request captures current state. A later export runs the same filters in its own database snapshot, so intervening postings may change the results. Unknown amounts appear as unavailable and export as empty cells.
+
+Reviewers and Auditors can export up to 5,000 filtered rows per request. Files are UTF-8 without a BOM, with a comma delimiter, a header, and CRLF record endings. Date cells are ISO dates. Monetary columns contain signed, base-10 integer minor units with no grouping characters. CSV text is quoted, embedded quotes are doubled, and formula-like text gains a visible `Text: ` prefix. The check covers whitespace and invisible format characters before a formula marker, and leading tabs and line breaks. Text markers and quotes within a field remain inside the quoted field. Spreadsheet clients can round large integers on import. Import monetary columns as text when the viewer must retain every digit. Each successful export appends an audit event with report type, organization, actor, optional account and request correlation. See the [CSV risk reference](https://owasp.org/www-community/attacks/CSV_Injection).
+
 ## Verification
 
 Test rounding, date boundaries, missing/overlapping rules, partial allocations, idempotent imports, duplicates, ambiguous matches, reversals, determinism, review transitions, concurrent writes, organization isolation, and historical replay. Measure precision, recall, false positives, unresolved rate, time, memory, and import throughput against known labels. Implement security controls progressively and follow the [threat model](THREAT_MODEL.md) and [milestone plan](PLAN.md).

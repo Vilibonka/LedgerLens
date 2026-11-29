@@ -1,0 +1,22 @@
+{
+  "invoiceMinor": "420000",
+  "outstandingMinor": "270000",
+  "eligibleBankMinor": "173000",
+  "netReconciledMinor": "150000",
+  "unallocatedBankMinor": "23000",
+  "reconciliationRate": "86.71",
+  "importBatches": 29,
+  "insertedImportRows": 46,
+  "duplicateImportRows": 6,
+  "filteredBookingDate": "2026-11-05",
+  "filteredBankMinor": "60000",
+  "filteredNetMinor": "40000",
+  "filteredUnallocatedMinor": "20000",
+  "filteredRate": "66.67",
+  "filteredReference": "=200+1",
+  "filteredScope": "<b>Source note</b>",
+  "invoiceRows": 26,
+  "marketplaceGapMinor": "60000",
+  "cashAccountKey": "synthetic-try",
+  "bankSource": "demo-bank"
+}

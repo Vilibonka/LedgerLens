@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent } from "react"
+import { formatTimestamp } from "./financialDate"
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react"
 import { Button } from "@/components/ui/button"
+import { PageHeader, Pagination, StatusBadge } from "./WorkspaceUi"
 import { formatTry } from "./financialMoney"
 import { ApiError, api, type Role } from "./sessionApi"
 
@@ -87,14 +89,6 @@ function useLoad<T>(path: string, revision = 0) {
   return result?.key === key ? result.state : null
 }
 
-function Pager({ page, setPage, hasNext }: { page: number; setPage: (value: number) => void; hasNext: boolean }) {
-  return <div className="table-pager" role="group" aria-label="Pagination">
-    <Button type="button" onClick={() => setPage(page - 1)} disabled={page === 0}>Previous</Button>
-    <span>Page {page + 1}</span>
-    <Button type="button" onClick={() => setPage(page + 1)} disabled={!hasNext}>Next</Button>
-  </div>
-}
-
 function EvidenceList({ title, items }: { title: string; items: string[] }) {
   return items.length > 0 && <div className="evidence-list"><h4>{title}</h4><ul>{items.map((item) => <li key={item}>{item}</li>)}</ul></div>
 }
@@ -118,8 +112,8 @@ export default function InvestigationWorkspace({ organizationId, view, role, ini
   if (view === "matching-review") search.set("candidates", "true")
   const rows = useLoad<Row[]>(`${path}?${search}`, revision)
 
-  return <main className="workspace finance-workspace investigations">
-    <h1>{view === "matching-review" ? "Matching review" : "Discrepancies"}</h1>
+  return <main id="workspace-content" tabIndex={-1} className="workspace finance-workspace investigations">
+    <PageHeader title={view === "matching-review" ? "Matching review" : "Discrepancies"} />
     {selected ? <InvestigationDetail openMarketplace={openMarketplace} key={selected} scope={scope} path={`${path}/${selected}`} role={role}
       close={() => { setSelected(undefined); refresh(revision + 1) }} /> : <>
       <div className="financial-filters">
@@ -137,10 +131,10 @@ export default function InvestigationWorkspace({ organizationId, view, role, ini
       </div>
       {!rows ? <p role="status">Loading investigations…</p> : "error" in rows ? <p role="alert">{rows.error}</p>
         : <section className="panel">
-          {rows.value.length === 0 ? <p className="table-pager" role="status">No investigations match these filters.</p> : <div className="table-scroll">
+          {rows.value.length === 0 ? <p className="table-pager" role="status">No investigations match these filters.</p> : <div className="table-scroll" tabIndex={0}>
             <table className="financial-table">
-              <thead><tr><th>Classification</th><th>Account</th><th>Status</th><th className="money">Expected</th>
-                <th className="money">Actual</th><th className="money">Difference</th><th>Last observed</th></tr></thead>
+              <thead><tr><th scope="col">Classification</th><th scope="col">Account</th><th scope="col">Status</th><th scope="col" className="money">Expected</th>
+                <th scope="col" className="money">Actual</th><th scope="col" className="money">Difference</th><th scope="col">Last observed</th></tr></thead>
               <tbody>{rows.value.slice(0, pageSize).map(({ investigation, evidence }) => <tr key={investigation.id}>
                 <th scope="row"><Button className="investigation-link" onClick={() => setSelected(investigation.id)}>{label(investigation.kind)}</Button>
                   {evidence.candidateCount > 0 && <small>{evidence.candidateCount} candidates</small>}</th>
@@ -148,11 +142,11 @@ export default function InvestigationWorkspace({ organizationId, view, role, ini
                   ?? investigation.bankAccountId : investigation.bankAccountId}</td>
                 <td>{label(investigation.status)}</td><td className="money">{money(evidence.expectedMinor)}</td>
                 <td className="money">{money(evidence.actualMinor)}</td><td className="money">{money(evidence.differenceMinor)}</td>
-                <td>{new Date(investigation.observedAt).toLocaleString()}</td>
+                <td>{formatTimestamp(investigation.observedAt)}</td>
               </tr>)}</tbody>
             </table>
           </div>}
-          <Pager page={page} setPage={setPage} hasNext={rows.value.length > pageSize} />
+          <Pagination page={page + 1} setPage={(next) => setPage(next - 1)} hasNext={rows.value.length > pageSize} />
         </section>}
     </>}
   </main>
@@ -188,17 +182,17 @@ function InvestigationDetail({ path, scope, role, close, openMarketplace }: { pa
       return <>
         <section className="panel investigation-panel">
           <h2>{label(investigation.kind)}</h2>
-          <p>{label(investigation.status)} · Cutoff {detail.cutoff} · {detail.observationVersion}</p>
+          <p><StatusBadge tone={investigation.status === "Resolved" ? "positive" : investigation.status === "EvidenceRequested" ? "attention" : "neutral"}>{label(investigation.status)}</StatusBadge> · Cutoff {detail.cutoff} · {detail.observationVersion}</p>
           {marketplace ? <Button onClick={() => openMarketplace(detail.runId)}>Open settlement calculation</Button>
             : <p className="field-note">Run {detail.runId}. The cutoff filters sources. Opening balances reflect allocations at capture time.</p>}
           {!current && <p role="status">Historical observation. Open the current investigation to record a decision.</p>}
-          <dl className="source-details">
-            <dt>Expected</dt><dd>{money(evidence.expectedMinor)}</dd>
-            <dt>Actual</dt><dd>{money(evidence.actualMinor)}</dd>
-            <dt>{marketplace ? "Signed impact" : "Difference (actual minus expected)"}</dt><dd>{money(evidence.differenceMinor)}</dd>
-            {focusInvoice && !focusPayment && <><dt>Due status at cutoff</dt><dd>{evidence.overdue === null ? "Due date unknown"
-              : evidence.overdue ? "Overdue" : "Due date has not passed"}</dd></>}
+          <dl className="investigation-metrics">
+            <div><dt>Expected</dt><dd>{money(evidence.expectedMinor)}</dd></div>
+            <div><dt>Observed actual</dt><dd>{money(evidence.actualMinor)}</dd></div>
+            <div><dt>{marketplace ? "Signed impact" : "Difference (actual minus expected)"}</dt><dd>{money(evidence.differenceMinor)}</dd></div>
           </dl>
+          {focusInvoice && !focusPayment && <p className="field-note">Due status at cutoff · {evidence.overdue === null ? "Due date unknown"
+            : evidence.overdue ? "Overdue" : "Due date has not passed"}</p>}
           <EvidenceList title="Confirmed evidence" items={evidence.confirmedEvidence} />
           <EvidenceList title="Possible causes" items={evidence.possibleCauses} />
           <EvidenceList title="Missing evidence" items={evidence.missingEvidence} />
@@ -216,8 +210,8 @@ function InvestigationDetail({ path, scope, role, close, openMarketplace }: { pa
         </section>
         <section className="panel investigation-panel">
           <h3>Source records</h3>
-          <div className="table-scroll"><table className="financial-table">
-            <thead><tr><th>Source</th><th>Identity and date</th><th>Evidence</th><th className="money">At run capture</th><th className="money">Current balance</th></tr></thead>
+          <div className="table-scroll" tabIndex={0}><table className="financial-table">
+            <thead><tr><th scope="col">Source</th><th scope="col">Identity and date</th><th scope="col">Evidence</th><th scope="col" className="money">At run capture</th><th scope="col" className="money">Current balance</th></tr></thead>
             <tbody>
               {detail.payments.map((payment) => <tr key={payment.id}>
                 <th scope="row">{payment.externalKey}<small>Bank transaction</small></th>
@@ -237,9 +231,9 @@ function InvestigationDetail({ path, scope, role, close, openMarketplace }: { pa
         {evidence.candidates.length > 0 && <section className="panel investigation-panel">
           <h3>Alternative candidates</h3>
           <p className="field-note">Showing {evidence.candidates.length} of {evidence.candidateCount}. Scores are evidence rankings.</p>
-          <div className="table-scroll"><table className="financial-table">
-            <thead><tr><th>Invoice and strategy</th><th className="money">Proposed</th><th className="money">Invoice remaining</th>
-              <th className="money">Payment remaining</th><th>Review</th></tr></thead>
+          <div className="table-scroll" tabIndex={0}><table className="financial-table">
+            <thead><tr><th scope="col">Invoice and strategy</th><th scope="col" className="money">Proposed</th><th scope="col" className="money">Invoice remaining</th>
+              <th scope="col" className="money">Payment remaining</th><th scope="col">Review</th></tr></thead>
             <tbody>{evidence.candidates.map((candidate) => {
               const invoice = detail.invoices.find((item) => item.id === candidate.invoiceId)
               const reviewed = detail.reviewedCandidateIds.includes(candidate.invoiceId)
@@ -327,7 +321,7 @@ function AllocationEditor({ path, invoiceId, paymentId, choose }: {
     {!result && <p role="status">Loading sources…</p>}
     {result && "error" in result && <p role="alert">{result.error}</p>}
     {result && "value" in result && options.length === 0 && <p role="status">No sources on this page.</p>}
-    <Pager page={page} setPage={setPage} hasNext={options.length > pageSize} />
+    <Pagination page={page + 1} setPage={(next) => setPage(next - 1)} hasNext={options.length > pageSize} />
     {lines.map((line, index) => <fieldset key={line.key} className="allocation-line">
       <legend>Allocation {index + 1}</legend>
       <label>{opposite === "invoice" ? "Invoice" : "Bank transaction"} <select required value={line.opposite}
@@ -369,7 +363,7 @@ function InvestigationHistory({ path, revision, canDecide, choose, showObservati
       {!decisions ? <p role="status">Loading decisions…</p> : "error" in decisions ? <p role="alert">{decisions.error}</p>
         : decisions.value.length === 0 ? <p>No decisions recorded.</p> : <ol className="decision-list">
           {decisions.value.slice(0, pageSize).map((item) => <li key={item.id}>
-            <strong>{label(item.action)}</strong> · {new Date(item.decidedAt).toLocaleString()}
+            <strong>{label(item.action)}</strong> · {formatTimestamp(item.decidedAt)}
             <p>{item.reason}</p><p className="field-note">Actor {item.actorId} · Run {item.runId}
               {item.beforeStatus !== item.afterStatus && ` · ${label(item.beforeStatus)} → ${label(item.afterStatus)}`}</p>
             {item.details.candidateInvoiceId && <p className="field-note">Candidate invoice {item.details.candidateInvoiceId}</p>}
@@ -378,7 +372,7 @@ function InvestigationHistory({ path, revision, canDecide, choose, showObservati
             </p>)}
           </li>)}
         </ol>}
-      <Pager page={decisionPage} setPage={setDecisionPage} hasNext={!!(decisions && "value" in decisions && decisions.value.length > pageSize)} />
+      <Pagination page={decisionPage + 1} setPage={(next) => setDecisionPage(next - 1)} hasNext={!!(decisions && "value" in decisions && decisions.value.length > pageSize)} />
     </section>
     <section className="panel investigation-panel">
       <h3>Allocation ledger</h3>
@@ -398,16 +392,16 @@ function InvestigationHistory({ path, revision, canDecide, choose, showObservati
             </form>}
           </li>)}
         </ul>}
-      <Pager page={allocationPage} setPage={setAllocationPage} hasNext={!!(allocations && "value" in allocations && allocations.value.length > pageSize)} />
+      <Pagination page={allocationPage + 1} setPage={(next) => setAllocationPage(next - 1)} hasNext={!!(allocations && "value" in allocations && allocations.value.length > pageSize)} />
     </section>
     <section className="panel investigation-panel">
       <h3>Run observations</h3>
       {!observations ? <p role="status">Loading observations…</p> : "error" in observations ? <p role="alert">{observations.error}</p>
         : <ul className="decision-list">{observations.value.slice(0, pageSize).map((item) => <li key={item.runId}>
-          <Button className="investigation-link" onClick={() => showObservation(item.runId)}>{new Date(item.observedAt).toLocaleString()}</Button>
-          <span className="field-note">{item.runId}</span>
+          <Button className="investigation-link" onClick={() => showObservation(item.runId)}>{formatTimestamp(item.observedAt)}</Button>
+          <span className="field-note"> · {item.runId}</span>
         </li>)}</ul>}
-      <Pager page={observationPage} setPage={setObservationPage} hasNext={!!(observations && "value" in observations && observations.value.length > pageSize)} />
+      <Pagination page={observationPage + 1} setPage={(next) => setObservationPage(next - 1)} hasNext={!!(observations && "value" in observations && observations.value.length > pageSize)} />
     </section>
   </>
 }
@@ -422,10 +416,15 @@ function DecisionDialog({ action, detail, path, close, committed }: {
   const [submitted, setSubmitted] = useState(false)
   const [error, setError] = useState("")
   const candidate = detail.evidence.candidates.find((item) => item.invoiceId === action.candidateInvoiceId)
-  useEffect(() => {
-    const element = dialog.current!
-    if (!element.open) element.showModal()
-    return () => { if (element.open) element.close() }
+  useLayoutEffect(() => {
+    const element = dialog.current
+    if (!element) return
+    const trigger = document.activeElement
+    element.showModal()
+    return () => {
+      if (element.open) element.close()
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus()
+    }
   }, [])
 
   async function decide(event: FormEvent) {

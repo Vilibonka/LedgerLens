@@ -64,6 +64,11 @@ internal static class Authentication
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.AddConcurrencyLimiter("reporting", policy =>
+            {
+                policy.PermitLimit = 4;
+                policy.QueueLimit = 0;
+            });
             options.AddConcurrencyLimiter("reconciliation", policy =>
             {
                 policy.PermitLimit = 8;

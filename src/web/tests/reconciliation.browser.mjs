@@ -1,6 +1,7 @@
 import { readFile, readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { chromium } from "playwright"
+import { navigateWorkspace } from "./workspace.browser.mjs"
 
 const chunks = []
 for await (const chunk of process.stdin) chunks.push(chunk)
@@ -33,7 +34,7 @@ try {
 
   await page.goto(settings.origin)
   await signIn(settings.finance)
-  await page.getByRole("button", { name: "Data imports", exact: true }).click()
+  await navigateWorkspace(page, "Data imports")
   const files = await readdir(settings.directory)
   for (const file of files.filter((name) => name.endsWith(".xml")).sort())
     await importFile(file, 1)
@@ -41,7 +42,7 @@ try {
   await page.getByLabel("Registered bank source").fill(settings.source)
   await importFile("reconciliation-bank.csv", 16)
 
-  await page.getByRole("button", { name: "Reconciliation", exact: true }).click()
+  await navigateWorkspace(page, "Reconciliation")
   await page.getByLabel("Bank account").selectOption(settings.account)
   await page.getByLabel("Business cutoff").fill(settings.cutoff)
   await page.getByRole("button", { name: "Start run", exact: true }).click()
@@ -68,11 +69,11 @@ try {
 
   await page.getByRole("button", { name: "Sign out", exact: true }).click()
   await signIn(settings.auditor)
-  await page.getByRole("button", { name: "Reconciliation", exact: true }).click()
+  await navigateWorkspace(page, "Reconciliation")
   await page.getByRole("button", { name: "Inspect run" }).first().waitFor()
   if (await page.getByRole("button", { name: "Start run", exact: true }).count())
     throw new Error("Auditor can see a financial write control.")
-  await page.getByRole("button", { name: "Audit activity", exact: true }).click()
+  await navigateWorkspace(page, "Audit activity")
   await page.getByText("reconciliation.completed", { exact: true }).first().waitFor()
   if (errors.length) throw new Error(errors.join("\n"))
   console.log("Chromium verified financial imports, allocation, unresolved evidence, persistent balances, repeat/reproduction, and auditor access.")

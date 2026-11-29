@@ -46,3 +46,7 @@ The marketplace parser shares import size, record count, CSRF and preview owners
 M1 starts dependency auditing and secret scanning, uses loopback bindings, and tests limited health responses. M2 through M8 add security regression tests as each trust boundary is implemented. M9 includes OWASP ZAP baseline and authenticated DAST, controlled manual penetration testing, project-specific Semgrep rules where they add coverage, manual secure code review, and SCA/SBOM. Use the authorized local application with synthetic roles and records.
 
 Record finding classification and severity, affected surface, owner, fix status, the regression check, and remediation verification evidence in project-controlled records. Track a focused [OWASP ASVS 5.0.0](https://asvs.owasp.org/downloads/) control-to-evidence matrix with control ID, scope, test or review artifact, result, and remaining gaps. Scanner results are one source of verification evidence.
+
+## Reporting boundary
+
+PostgreSQL report queries scope every population and evidence join to the organization. The export action requires a Reviewer or Auditor membership, CSRF validation, a bounded query and a successful audit commit. The schema allowlists exported fields. Untrusted text receives spreadsheet formula neutralization separately from validated numeric cells. Responses use `Cache-Control: no-store`, and the organization-scoped React workspace aborts in-flight requests during a tenant change or logout.

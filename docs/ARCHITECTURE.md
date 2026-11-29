@@ -9,7 +9,7 @@ LedgerLens uses one ASP.NET Core application and one PostgreSQL instance. Vite p
 | `src/backend/LedgerLens.Domain` | Financial record shapes and checked TRY conversions. |
 | `src/backend/LedgerLens.Infrastructure` | Npgsql, EF Core, Identity storage, financial mappings, health probe, and migrations. |
 | `src/backend/LedgerLens.Api` | Session and organization API, request authorization, audit writes, health, OpenAPI, and operator commands. |
-| `src/web` | Sign-in, organization selection, permission-aware navigation, real membership and audit views, and service status. |
+| `src/web` | Sign-in, themed organization workspace, dashboard, paginated reports and existing financial and governance views. |
 | `tests` | API contract tests, PostgreSQL integration tests, and Compose smoke checks. |
 
 `GET /health/live` checks API responsiveness. `GET /health/ready` issues `SELECT 1` using the configured PostgreSQL connection. The one-shot Compose migrator must succeed before the application starts. Development OpenAPI is available at `/openapi/v1.json`.
@@ -29,6 +29,8 @@ Obtain a request token from `GET /api/v1/auth/csrf` and send it in `X-CSRF-TOKEN
 | Register a bank account | Yes |  |  |  |
 | Read members and assign or revoke operating roles | Yes |  |  |  |
 | Read invoices, bank transactions, import history, and source originals |  | Yes | Yes | Yes |
+| Read dashboard and reports |  | Yes | Yes | Yes |
+| Export financial CSV |  |  | Yes | Yes |
 | Upload and confirm owned import previews |  | Yes |  |  |
 | Start reconciliation |  | Yes |  |  |
 | Read and reproduce saved reconciliation runs |  | Yes | Yes | Yes |
@@ -50,3 +52,9 @@ Audit records contain action, timestamp, actor, organization, resource, correlat
 ## Approved evolution
 
 M3 extends the source model with private preview and immutable original-file tables. Confirmation reuses the organization transaction lock for membership revalidation and import serialization. See [ingestion](INGESTION.md) for identity and retention. M4 persists bounded capture and result evidence, append-only allocations, and protected invoice balances. Imports and reconciliation share the organization lock and finance revision. See [matching algorithms](MATCHING_ALGORITHMS.md) for execution, concurrency and reproduction. M5 adds protected payment balances, compensating ledger entries, and versioned case observations and decisions. See [investigations](INVESTIGATIONS.md) for scope, transitions and separation of duties. M6 adds effective-dated rules, immutable settlement calculations, temporal balance queries and read-only scenarios. Its reviewed deposits consume the existing protected payment balance. See [marketplace and temporal rules](TEMPORAL_FINANCIAL_RULES.md). See [financial invariants](FINANCIAL_INVARIANTS.md) for the approved balance and reproducibility contracts.
+
+## Operational reporting
+
+The organization-scoped reporting endpoints read protected balance projections and retained evidence using composable EF Core and parameterized PostgreSQL queries. The database aggregates totals and returns at most 100 report rows. Overview and report queries read a repeatable-read snapshot and share a bounded concurrency policy. The export endpoint locks the caller's membership row in shared mode through capture and the audit append. It returns the file after the audit transaction commits.
+
+The React shell centralizes navigation and theme selection. The organization-scoped view subtree remounts on tenant changes and unmounts on logout. M7 queries tag responses by request path and abort in-flight requests on unmount. The stored theme preference contains only the selected appearance. Page headers, badges, pagination, scrollable tables and state messages share tokens in `src/web/src/index.css`. Native controls, textual statuses and the exact chart alternative support keyboard and assistive technology use. The browser exercises contrast, focus and reflow against selected [WCAG 2.2](https://www.w3.org/TR/WCAG22/) criteria.

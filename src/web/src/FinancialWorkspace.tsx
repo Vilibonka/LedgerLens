@@ -1,5 +1,7 @@
+import { formatTimestamp } from "./financialDate"
 import { useEffect, useState, type FormEvent } from "react"
 import { Button } from "@/components/ui/button"
+import { PageHeader, Pagination, StatusBadge } from "./WorkspaceUi"
 import { formatTry } from "./financialMoney"
 import { ApiError, api } from "./sessionApi"
 
@@ -112,8 +114,8 @@ export default function FinancialWorkspace({ organizationId, view, refreshAccess
   const rows = records && "rows" in records ? records.rows : null
   const original = (batchId: string) => `/api/v1${base}/imports/${batchId}/original`
   return (
-    <main className="workspace finance-workspace">
-      <h1>{headings[view]}</h1>
+    <main id="workspace-content" tabIndex={-1} className="workspace finance-workspace">
+      <PageHeader title={headings[view]} />
       {view !== "imports" && <form className="financial-filters" onSubmit={applyFilters}>
         <label htmlFor="record-search">Search reference</label>
         <input id="record-search" name="search" type="search" maxLength={128} />
@@ -127,25 +129,25 @@ export default function FinancialWorkspace({ organizationId, view, refreshAccess
       {records && "error" in records && <div className="session-message" role="alert"><p>{records.error}</p><Button onClick={refreshAccess}>Refresh access</Button></div>}
       {rows?.length === 0 && <p className="intro">No records found.</p>}
       {rows && rows.length > 0 && <section className="status-panel">
-        <div className="table-scroll">
+        <div className="table-scroll" tabIndex={0}>
           <table className="financial-table">
             {view === "imports" ? <>
-              <thead><tr><th>Imported</th><th>Source / Format</th><th>Records</th><th>Evidence</th></tr></thead>
+              <thead><tr><th scope="col">Imported</th><th scope="col">Source / Format</th><th scope="col">Records</th><th scope="col">Evidence</th></tr></thead>
               <tbody>{(rows.slice(0, pageSize) as Batch[]).map((batch) => (
                 <tr key={batch.id}>
-                  <th scope="row">{new Date(batch.recordedAt).toLocaleString()}</th>
+                  <th scope="row">{formatTimestamp(batch.recordedAt)}</th>
                   <td>{batch.source}<small>{batch.parserVersion}</small></td>
                   <td>{batch.inserted} added · {batch.duplicates} duplicates</td>
                   <td><a href={original(batch.id)}>Download original</a><small className="digest">SHA-256 {batch.sha256}</small></td>
                 </tr>
               ))}</tbody>
             </> : <>
-              <thead><tr><th>Reference</th><th>Date</th><th>{view === "invoices" ? "Issuer" : "Direction"}</th><th className="money">Amount</th><th>Source</th></tr></thead>
+              <thead><tr><th scope="col">Reference</th><th scope="col">Date</th><th scope="col">{view === "invoices" ? "Issuer" : "Direction"}</th><th scope="col" className="money">Amount</th><th scope="col">Source</th></tr></thead>
               <tbody>{(rows.slice(0, pageSize) as (Invoice | Transaction)[]).map((record) => (
                 <tr key={record.id}>
                   <th scope="row">{"invoiceNumber" in record ? record.invoiceNumber : record.externalKey}</th>
                   <td>{"issueDate" in record ? record.issueDate : record.bookingDate}</td>
-                  <td>{"issuerKey" in record ? record.issuerKey : record.direction}</td>
+                  <td>{"issuerKey" in record ? record.issuerKey : <StatusBadge>{record.direction}</StatusBadge>}</td>
                   <td className="money">{formatTry("payableMinor" in record ? record.payableMinor : record.amountMinor)}</td>
                   <td><Button onClick={() => inspect(record.id)}>Inspect</Button></td>
                 </tr>
@@ -153,11 +155,7 @@ export default function FinancialWorkspace({ organizationId, view, refreshAccess
             </>}
           </table>
         </div>
-        <div className="table-pager">
-          <Button disabled={page === 0} onClick={() => pageTo(page - 1)}>Previous</Button>
-          <span>Page {page + 1}</span>
-          <Button disabled={rows.length <= pageSize} onClick={() => pageTo(page + 1)}>Next</Button>
-        </div>
+        <Pagination page={page + 1} setPage={(next) => pageTo(next - 1)} hasNext={rows.length > pageSize} />
       </section>}
       {selected && inspection === null && <p className="intro" role="status">Loading source record…</p>}
       {inspection && "error" in inspection && <p className="import-alert error-text" role="alert">{inspection.error}</p>}
@@ -177,9 +175,9 @@ export default function FinancialWorkspace({ organizationId, view, refreshAccess
           </>}
           <dt>Import batch</dt><dd>{inspection.value.importBatchId}</dd>
         </dl>
-        {"invoiceNumber" in inspection.value && !!inspection.value.lines?.length && <div className="table-scroll">
+        {"invoiceNumber" in inspection.value && !!inspection.value.lines?.length && <div className="table-scroll" tabIndex={0}>
           <table className="financial-table">
-            <thead><tr><th>Invoice line</th><th className="money">Amount</th><th>Original amount</th><th>Source location</th></tr></thead>
+            <thead><tr><th scope="col">Invoice line</th><th scope="col" className="money">Amount</th><th scope="col">Original amount</th><th scope="col">Source location</th></tr></thead>
             <tbody>{inspection.value.lines.map((line) => (
               <tr key={line.externalKey}><th scope="row">{line.externalKey}</th><td className="money">{formatTry(line.amountMinor)}</td>
                 <td>{line.originalAmount}</td><td>{line.sourceLocation}</td></tr>

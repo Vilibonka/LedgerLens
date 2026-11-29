@@ -1,5 +1,7 @@
+import { formatTimestamp } from "./financialDate"
 import { useState, type FormEvent } from "react"
 import { Button } from "@/components/ui/button"
+import { PageHeader } from "./WorkspaceUi"
 import { formatTry } from "./financialMoney"
 import { ApiError, api } from "./sessionApi"
 
@@ -131,9 +133,8 @@ export default function ImportWorkspace({ organizationId, openHistory }: { organ
   }
 
   return (
-    <main className="workspace finance-workspace">
-      <h1>Data imports</h1>
-      <p className="intro">Validate a source file before adding financial records.</p>
+    <main id="workspace-content" tabIndex={-1} className="workspace finance-workspace">
+      <PageHeader title="Data imports">Validate a source file before adding financial records.</PageHeader>
       <form className="status-panel import-form" onSubmit={(event) => void upload(event)}>
         <label htmlFor="import-format">File format</label>
         <select id="import-format" value={format} disabled={busy} onChange={(event) => {
@@ -173,7 +174,7 @@ export default function ImportWorkspace({ organizationId, openHistory }: { organ
             <div>
               <h2 id="preview-heading">Import preview</h2>
               <p className="field-note" role="status">{preview.accepted} accepted · {preview.rejected} rejected · {preview.duplicates} duplicates · {preview.conflicts} conflicts</p>
-              {preview.expiresAt && <p className="field-note">Expires {new Date(preview.expiresAt).toLocaleString()}</p>}
+              {preview.expiresAt && <p className="field-note">Expires {formatTimestamp(preview.expiresAt)}</p>}
             </div>
             <Button disabled={busy || !preview.canConfirm || !preview.previewId} onClick={() => void confirm()}>
               {busy ? "Confirming…" : "Confirm import"}
@@ -181,9 +182,9 @@ export default function ImportWorkspace({ organizationId, openHistory }: { organ
           </div>
           {preview.identicalFile && <p className="preview-note">This file already has an import batch.</p>}
           {!preview.canConfirm && <p className="preview-note error-text">Resolve the rejected rows or conflicts and upload the corrected file.</p>}
-          <div className="table-scroll">
+          <div className="table-scroll" tabIndex={0}>
             <table className="financial-table">
-              <thead><tr><th>Row</th><th>Result</th><th>Reference</th><th className="money">Amount</th><th>Validation</th></tr></thead>
+              <thead><tr><th scope="col">Row</th><th scope="col">Result</th><th scope="col">Reference</th><th scope="col" className="money">Amount</th><th scope="col">Validation</th></tr></thead>
               <tbody>{preview.rows.slice(page * pageSize, (page + 1) * pageSize).map((row) => (
                 <tr key={row.row}>
                   <th scope="row">{row.row}</th><td>{rowLabels[row.status]}</td><td>{row.reference ?? "—"}</td>

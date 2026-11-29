@@ -1,6 +1,6 @@
 # LedgerLens
 
-LedgerLens is an open-source financial reconciliation and discrepancy investigation project for synthetic TRY data. The invoice-to-bank MVP supports source imports, deterministic reconciliation, evidence-based investigations, reviewed allocations and reversals, and auditor inspection. M6 adds synthetic marketplace settlements, historical rule versions and replay. See the [current verification record](docs/PROGRESS.md) and the [approved plan](docs/PLAN.md).
+LedgerLens is an open-source financial reconciliation and discrepancy investigation project for synthetic TRY data. The invoice-to-bank MVP supports source imports, deterministic reconciliation, evidence-based investigations, reviewed allocations and reversals, and auditor inspection. Marketplace settlements support historical rule versions and replay. Dashboard and Reports add current balance metrics, aging, source comparisons and audited CSV export. See the [current verification record](docs/PROGRESS.md) and the [approved plan](docs/PLAN.md).
 
 ## Run locally
 
@@ -114,6 +114,20 @@ To prepare the same files for manual use, run `python3 tools/generate_import_fix
 
 Run `python3 tests/smoke/marketplace.py` against a disposable local Compose stack after installing the Chromium browser as shown below. See [marketplace rules and demo](docs/TEMPORAL_FINANCIAL_RULES.md#reproducible-local-demonstration) for the fixtures and historical contract.
 
+## Dashboard and reporting demonstration
+
+Sign in as a Finance Analyst, Reviewer or Auditor and open **Dashboard**. Select a bank account and booking period to isolate a credit cohort. Open **Reports** to inspect the related invoice, bank, discrepancy, settlement, activity and import records. A Reviewer or Auditor can download the applied report filters as CSV. The [metric and CSV contract](docs/SPEC.md#m7-operational-metrics) describes the dates, amounts and permissions.
+
+To provision synthetic Atlas Finance and Orion Services organizations and run the demonstration, use the disposable loopback Compose stack from [Run locally](#run-locally). The script provisions temporary synthetic accounts and verifies the figures against the reporting fixture.
+
+```sh
+npm --prefix src/web ci
+(cd src/web && npx --no-install playwright install chromium --only-shell)
+LEDGERLENS_REVIEW_DIRECTORY="$PWD/artifacts/m7-review" python3 tests/smoke/reporting.py
+```
+
+The optional review directory stores rendered screenshots locally. Marketplace replay, counterfactual and rule screenshots are captured by the marketplace browser suite when the same environment variable is set.
+
 ## Verification
 
 ```sh
@@ -147,7 +161,7 @@ For a Chromium check of upload, preview, confirmation, and source inspection, in
 
 ```sh
 (cd src/web && npx --no-install playwright install chromium --only-shell)
-for suite in imports reconciliation investigation marketplace; do
+for suite in imports reconciliation investigation marketplace reporting; do
   docker compose restart app
   docker compose up -d --wait
   case "$suite" in

@@ -70,6 +70,15 @@ public sealed class InvestigationIntegrationTests
         await AssertPaymentAsync(db, split, 500);
         await AssertPaymentAsync(db, installmentA, 1_500);
         await AssertPaymentAsync(db, installmentB, 2_500);
+        var reporting = $"/api/v1/organizations/{fixture.OrganizationId}/reporting";
+        var overview = await auditor.GetFromJsonAsync<JsonElement>(reporting + "/overview", Ct);
+        Assert.Equal("17000", overview.GetProperty("eligibleBankMinor").GetString());
+        Assert.Equal("12500", overview.GetProperty("netReconciledMinor").GetString());
+        Assert.Equal("4500", overview.GetProperty("unallocatedBankMinor").GetString());
+        Assert.Equal("3500", overview.GetProperty("outstandingMinor").GetString());
+        Assert.Equal("73.53", overview.GetProperty("reconciliationRate").GetString());
+        var report = await auditor.GetFromJsonAsync<JsonElement>(reporting + "/unallocatedBank", Ct);
+        Assert.Equal("4500", report.GetProperty("totals").GetProperty("remaining").GetString());
         Assert.Equal(original, await auditor.GetStringAsync(runPath, Ct));
         Assert.True((await auditor.GetFromJsonAsync<JsonElement>(runPath + "/reproduce", Ct)).GetProperty("matchesStored").GetBoolean());
         Assert.Equal(2, (await auditor.GetFromJsonAsync<JsonElement>(splitPath + "/decisions", Ct)).GetArrayLength());

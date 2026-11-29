@@ -391,7 +391,7 @@ public sealed class ReconciliationIntegrationTests
         await db.SaveChangesAsync(Ct);
     }
 
-    internal static async Task<Guid> AddInvoiceAsync(PostgreSqlApplication app, Guid organization, string reference, long total)
+    internal static async Task<Guid> AddInvoiceAsync(PostgreSqlApplication app, Guid organization, string reference, long total, DateOnly? due = null)
     {
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<LedgerLensDbContext>();
@@ -400,7 +400,7 @@ public sealed class ReconciliationIntegrationTests
         {
             OrganizationId = organization, ImportBatchId = batch.Id, Source = batch.Source, IssuerKey = "VKN:0000000000",
             BuyerKey = Payer, InvoiceNumber = reference, SourceUuid = Guid.NewGuid(), IssueDate = new(2026, 11, 1),
-            PayableMinor = total, OriginalAmount = "synthetic", SourceLocation = "/fixture"
+            DueDate = due, PayableMinor = total, OriginalAmount = "synthetic", SourceLocation = "/fixture"
         };
         db.AddRange(batch, invoice);
         await db.SaveChangesAsync(Ct);

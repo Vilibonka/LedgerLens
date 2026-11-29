@@ -72,6 +72,12 @@ public sealed class MarketplaceIntegrationTests
         Assert.Equal(1, item.GetProperty("version").GetInt32());
         var observations = await Get(auditor, $"{root}/reconciliation/investigations/{item.GetProperty("id").GetGuid()}/observations");
         Assert.Equal(2, observations.GetArrayLength());
+        var report = await Get(auditor, root + "/reporting/settlements");
+        Assert.Equal(2, report.GetProperty("totalCount").GetInt64());
+        Assert.Equal(1, report.GetProperty("totals").GetProperty("knownRemaining").GetInt64());
+        Assert.Equal("-60000", report.GetProperty("totals").GetProperty("remaining").GetString());
+        Assert.Contains(report.GetProperty("rows").EnumerateArray(), row => row.GetProperty("status").GetString() == "NotCalculated"
+            && row.GetProperty("applied").ValueKind == JsonValueKind.Null);
         var originalText = before.GetRawText();
         Assert.Equal(originalText, (await Get(auditor, path)).GetRawText());
         Assert.True((await Get(auditor, path + "/reproduce")).GetProperty("matchesStored").GetBoolean());
@@ -83,6 +89,8 @@ public sealed class MarketplaceIntegrationTests
         var alternateVersion = await Post(auditor, path + "/scenario", new { alternativeRuleId = later });
         Assert.Equal("840000", alternateVersion.GetProperty("recalculated").GetProperty("expectedMinor").GetString());
         var knownBefore = await Post(analyst, root + "/marketplace/calculations", Calculation(fixture, "boundary", beforePublication), HttpStatusCode.Created);
+        var historicalReport = await Get(auditor, root + "/reporting/settlements?status=NotCalculated");
+        Assert.Equal("boundary", Assert.Single(historicalReport.GetProperty("rows").EnumerateArray()).GetProperty("reference").GetString());
         var knownNow = await CalculateAsync(analyst, fixture, "boundary");
         Assert.Equal("870000", (await Get(analyst, $"{root}/marketplace/calculations/{knownBefore.GetProperty("id").GetGuid()}"))
             .GetProperty("outcome").GetProperty("expectedMinor").GetString());
@@ -244,6 +252,22 @@ public sealed class MarketplaceIntegrationTests
         Assert.Equal(2, await db.MarketplaceBankDecisions.CountAsync(row => row.OrganizationId == fixture.OrganizationId, Ct));
         Assert.Equal(2, await db.AuditEvents.CountAsync(row => row.OrganizationId == fixture.OrganizationId
             && (row.Action == "marketplace.deposit-reconciled" || row.Action == "marketplace.cash-refund-confirmed"), Ct));
+        var overview = await Get(reviewer, root + "/reporting/overview");
+        Assert.Equal("810000", overview.GetProperty("eligibleBankMinor").GetString());
+        Assert.Equal("810000", overview.GetProperty("netReconciledMinor").GetString());
+        Assert.Equal("0", overview.GetProperty("unallocatedBankMinor").GetString());
+        Assert.Equal("100.00", overview.GetProperty("reconciliationRate").GetString());
+        Assert.Equal("60000", overview.GetProperty("marketplaceGapMinor").GetString());
+        Assert.Equal(5, overview.GetProperty("insertedImportRows").GetInt64());
+        Assert.Equal(1, overview.GetProperty("duplicateImportRows").GetInt64());
+        var report = await Get(reviewer, root + "/reporting/settlements?marketplace=market&from=2026-11-16&to=2026-11-16");
+        var settlement = Assert.Single(report.GetProperty("rows").EnumerateArray());
+        Assert.Equal("810000", settlement.GetProperty("original").GetString());
+        Assert.Equal("870000", settlement.GetProperty("applied").GetString());
+        Assert.Equal("-60000", settlement.GetProperty("remaining").GetString());
+        using var csv = await SendAsync(reviewer, HttpMethod.Post, root + "/reporting/settlements/export?marketplace=market");
+        Assert.Equal(HttpStatusCode.OK, csv.StatusCode);
+        Assert.EndsWith(",TRY,810000,870000,-60000\r\n", await csv.Content.ReadAsStringAsync(Ct));
         var balances = await Get(reviewer, $"{root}/marketplace/historical-balances?bankAccountId={fixture.FirstAccount}&businessCutoff=2026-11-30");
         Assert.Equal("0", Assert.Single(balances.GetProperty("payments").EnumerateArray()).GetProperty("remainingMinor").GetString());
         var beforeDeposit = await Get(reviewer, $"{root}/marketplace/historical-balances?bankAccountId={fixture.FirstAccount}&businessCutoff=2026-11-30&recordedCutoff={DateParameter(confirmedDeposit.DecidedAt.AddTicks(-10))}");

@@ -1,12 +1,30 @@
 # Progress
 
-Verified on 2026-11-29.
+Verified on 2026-11-30.
 
 ## Milestones
 
 - **M0–M4** are approved. M4 is recorded at `ee53026`. Authentication, ingestion, tenant isolation, source retention, deterministic reconciliation and database readiness remain covered by regression tests.
 - **M5** is implemented and verified locally. Finance Analysts prepare investigations, Reviewers post and reverse reasoned allocations, and Auditors inspect sources and decision history. See [matching review and financial investigations](INVESTIGATIONS.md).
 - **M6** is implemented and verified locally. Marketplace settlements use immutable temporal rules, traceable source components, reviewed bank and refund decisions, historical balances, deterministic replay and read-only scenarios. See the [marketplace contract and demo](TEMPORAL_FINANCIAL_RULES.md).
+- **M7** is implemented and verified locally. The organization workspace adds role-aware navigation, persistent themes, a financial dashboard, seven filterable reports and audited CSV downloads.
+
+## M7 verification
+
+The dashboard reads current TRY balances. Account and inclusive booking dates filter eligible inflows, net reconciled amounts and available bank funds. The reconciliation rate divides net reconciled amounts by eligible inflows in that same scope and is unavailable for a zero denominator. Invoice balances, discrepancy aging, marketplace comparisons and import statistics are organization-wide. See the [metric definitions and historical boundaries](SPEC.md#m7-operational-metrics).
+
+The seven reports cover invoice reconciliation, outstanding invoices, unallocated bank funds, open discrepancies, marketplace settlement differences, reconciliation activity and import validation. Exports use the applied filters against a fresh database snapshot. Intervening postings can change the results. See the [report and CSV contract](SPEC.md#m7-reports-and-csv).
+
+| Check | Result |
+|---|---|
+| .NET Release | 96 passed, 0 failed, 0 skipped. Separate runs passed 55 unit/API tests and 41 real PostgreSQL tests. M7 adds three PostgreSQL tests and extends the existing reversal and marketplace regressions. |
+| Reporting integrity | The independent fixture verified 173,000 minor units of eligible credit, 150,000 reconciled, 23,000 available, an 86.71% rate and 270,000 outstanding. The filtered cohort, CSV and dashboard agreed on the available amount. PostgreSQL tests covered inclusive dates, empty cohorts, amounts beyond JavaScript safe integers, current aging, missing values, partial allocations, reversals, cash refunds, settlement deduplication and derivation of import statistics. |
+| Access and export | Verified cross-organization denial, lookup of an account outside the tenant, Reviewer and Auditor export permissions, missing CSRF, formula-prefix handling, CSV quoting and embedded newlines, signed minor units, the 5,000-row cap, and audit events on successful exports. Tenant switches remount the organization view and abort its in-flight requests. The browser verified that a delayed response from the previous tenant stayed out of the new view and that logout cleared the view. |
+| Browser and visual review | Five Playwright Chromium journeys passed against Compose and PostgreSQL. M7 verified the dashboard, filters, page totals, signed settlement comparisons, an exported file, loading and error recovery, and a read-only Auditor investigation. The browser checked selected text contrast pairs in both themes, keyboard focus, the chart table, scrollable mobile reports, and 1,440, 820 and 390 px viewports. Earlier workflows covered dialog focus and return, and marketplace detail reflow at 440 px. |
+| Build and local services | Locked .NET restore, Release build, EF pending-model check, `npm ci`, lint, typecheck, Vite build, `actionlint` and Compose validation passed. Fresh PostgreSQL 18.7 applied all migrations. Readiness became 503 during database shutdown while liveness stayed 200, then readiness recovered to 200. As in M6, the rootless image build used the temporary host networking override. |
+| Local baseline scans | NuGet and npm reported zero known vulnerable dependencies. Gitleaks found no secrets in Git history or the source worktree scan. |
+
+The [reporting contract](SPEC.md#m7-operational-metrics) documents the current snapshot, financial populations, coverage, roles and CSV format. Eleven actual Chromium screenshots were reviewed in the local ignored `artifacts/m7-review/` directory. They cover light and dark dashboards, reports, investigations, reconciliation, tablet and mobile layouts, rule history, saved replay and a counterfactual. Accessibility evidence covers the named checks. Hosted CI and formal accessibility conformance remain outside local verification. The local M7 baseline is ready for M8.
 
 ## M6 verification
 
