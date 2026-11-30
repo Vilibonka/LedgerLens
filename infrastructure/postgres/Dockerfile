@@ -2,14 +2,14 @@ FROM golang:1.27.4-alpine3.24@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924f
 RUN CGO_ENABLED=0 GOTOOLCHAIN=local GOBIN=/out go install -trimpath -ldflags '-d -w' \
     github.com/tianon/gosu@29b939aa5bd4dc588af765b8248f6e39150d2565
 
-# This target requires a fresh database because its locale provider sorts differently.
+# Use a separate volume and a logical restore for data copied from Bookworm.
 FROM postgres:18.7-alpine3.24@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71 AS alpine-candidate
 RUN apk add --no-cache --upgrade 'libxml2>=2.13.9-r5'
 COPY --from=gosu --chmod=0755 /out/gosu /usr/local/bin/gosu
 RUN gosu postgres true
 USER postgres
 
-# Keep the deployed local runtime on the verified Bookworm locale provider.
+# Keep the Bookworm profile available for existing volumes and migration rehearsals.
 FROM postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35 AS bookworm
 RUN apt-get update -qq \
     && apt-get install -y --no-install-recommends --only-upgrade \

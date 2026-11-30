@@ -1,6 +1,6 @@
 # Progress
 
-Verified on 2026-11-30.
+Verified on 2026-12-01.
 
 ## Milestones
 
@@ -9,20 +9,24 @@ Verified on 2026-11-30.
 - **M6** is implemented and verified locally. Marketplace settlements use immutable temporal rules, traceable source components, reviewed bank and refund decisions, historical balances, deterministic replay and read-only scenarios. See the [marketplace contract and demo](TEMPORAL_FINANCIAL_RULES.md).
 - **M7** is implemented and verified locally. The organization workspace adds role-aware navigation, persistent themes, a financial dashboard, seven filterable reports and audited CSV downloads.
 - **M8** is implemented and verified locally. Combined payment proposals use a bounded search and the existing review workflow. Engine, PostgreSQL and HTTP benchmark results are recorded with reproduction commands.
-- **M9 is blocked.** Local application hardening, a scoped security assessment and security CI integration are in place. See [M9 verification and blockers](#m9-verification-and-blockers).
+- **M9 is complete for the approved portfolio scope.** The project owner approved the narrowed scope on 2026-12-01. The default Alpine gate passed, and review of the vulnerability register found no unresolved confirmed critical or high findings for that configuration. [Scope decision](PLAN.md#m9-portfolio-scope-decision) · [Verification](#m9-portfolio-verification)
+- **M10 has not started.** The portfolio acceptance criteria are satisfied. M10 requires separate approval.
 
-## M9 verification and blockers
+## M9 portfolio verification
 
 | Check | Result |
 |---|---|
-| Default PostgreSQL Bookworm | The non-root rebuild preserved existing volume compatibility and reproduced three saved reconciliation runs. The local Trivy gate still fails with three critical and 109 high raw advisory records. The finding register documents the MiniZip false positive and unresolved triage. |
-| PostgreSQL Alpine candidate | The local Trivy gate passed with zero critical and high records on a separate fresh volume. Alpine and Bookworm produced different sort orders under the same named locale. A move to Alpine requires a separate logical migration and collation and replay verification. Bookworm remains the default for existing volumes. |
-| Dynamic assessment | ZAP verified 123 passive HTTP exchanges across four signed-in roles and reported two informational alert types. Controlled authenticated active DAST and independent human assessment are outstanding. |
-| ASVS | 14 verified, eight partially verified, one failed, one not tested and one not applicable. MFA failed because sign-in currently uses a password as its only factor. |
-| Static and supply-chain checks | Five Semgrep rule fixtures passed. The strict scan of 95 targets reported zero findings and zero parser diagnostics. Gitleaks found no secrets in the scanned history or intended worktree. NuGet and npm reported no known vulnerable packages. CycloneDX 1.7 inventories passed schema validation. |
-| Regression and CI | Each PostgreSQL profile passed 109 .NET tests, including 44 real PostgreSQL tests, and six Playwright Chromium journeys. Locked build, frontend lint and type checking, six security helper tests and workflow syntax passed. Hosted CI execution is pending. |
+| Default PostgreSQL Alpine | The Trivy gate passed with zero critical and high records. A logical restore from Bookworm matched 33 tables and 1,234 rows. A separate restore with the final MFA build verified all four enrolled roles without re-enrollment, preserved recovery-code consumption and matched two saved replays and four scoped financial views. New installations use their own project and volume. [Rehearsal and rollback](POSTGRESQL_MIGRATION.md) |
+| Legacy PostgreSQL Bookworm | The original volume remains on the explicit Bookworm profile. The two environments have different collation and sort behavior. The legacy image still fails the Trivy gate with three critical and 109 high raw records. MiniZip false-positive evidence and the remaining triage are retained. |
+| Authenticated passive DAST | ZAP passively inspected 139 exchanges spanning four MFA-authenticated roles and anonymous requests. It reported two informational alert types. [Passive evidence](SECURITY_ASSESSMENT.md#passive-http-and-deployment-evidence) |
+| Agent-assisted functional verification | A separate 62-exchange direct TLS check exercised MFA, live role changes, tenant boundaries, audit and CSRF-protected logout. Eighteen focused automated regressions passed. [Controlled verification evidence](SECURITY_ASSESSMENT.md#controlled-verification-and-active-dast-disposition) |
+| ASVS | 18 verified, eight partially verified, one not tested and one not applicable. The selected MFA checks include one-time use, the 30-second TOTP lifetime and salted recovery-code storage for new and upgraded records. |
+| Static and supply-chain checks | Five Semgrep rule fixtures passed. The strict scan of 102 targets reported zero findings and zero parser diagnostics. Gitleaks found no secrets in the scanned history or intended worktree. NuGet and npm reported no known vulnerable packages. CycloneDX 1.7 inventories passed schema validation. |
+| Regression and CI | The restored checkpoint passed 109 .NET tests. Both PostgreSQL profiles and the restored MFA database passed the final 119 tests, including 54 real PostgreSQL tests. The Alpine application passed the six existing Chromium workflows and an additional authenticator and recovery journey. Readiness recovery, direct Kestrel TLS, the encrypted key ring, locked build, frontend lint and type checking, seven security helper tests and workflow syntax passed. Hosted CI execution is pending. |
 
 [Assessment and reproduction commands](SECURITY_ASSESSMENT.md) · [Finding dispositions](SECURITY_FINDINGS.md) · [ASVS matrix](ASVS_MATRIX.md)
+
+Authenticated active DAST, owner-led manual assessment, independent third-party assessment, and verification of production reverse-proxy behavior, distributed rate limiting and production key management remain pending under future security assurance. Production readiness remains unverified. [Acceptance criteria](ROADMAP.md#future-security-assurance) · [Turkish owner checklist](M9_OWNER_CHECKLIST.md)
 
 ## M8 verification
 
@@ -38,7 +42,7 @@ The invoice reconciliation run adds bounded, deterministic combined payment prop
 | Import and full workflow performance | Across seven measured samples, the 997-row bank import ran at 3,473 rows/s including preview and confirmation. A separate 1,000-record snapshot capture had a 22.37 ms median. The full reconciliation request had a 342.79 ms median, and the reasoned two-line reviewer write had a 37.84 ms median. [Database and HTTP results](BENCHMARKS.md#recorded-postgresql-and-http-results) |
 | Local baseline scans | NuGet and npm reported no known vulnerable dependencies. Gitleaks reported no findings in Git history or the worktree. `actionlint` passed. |
 
-M8 reuses the existing schema. The local baseline is ready for the separately authorized M9 assessment. Hosted CI and production behavior remain outside the local verification record.
+M8 reused the existing schema and provided the local baseline for M9. Hosted CI and production behavior remain outside the local verification record.
 
 ## M7 verification
 

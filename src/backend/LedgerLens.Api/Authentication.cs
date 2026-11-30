@@ -2,6 +2,7 @@ using System.Net;
 using System.Threading.RateLimiting;
 using LedgerLens.Infrastructure;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
@@ -21,7 +22,11 @@ internal static class Authentication
             options.Lockout.AllowedForNewUsers = true;
             options.Lockout.MaxFailedAccessAttempts = 5;
             options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
-        }).AddSignInManager().AddEntityFrameworkStores<LedgerLensDbContext>();
+        }).AddSignInManager()
+            .AddUserStore<RecoveryCodeUserStore>()
+            .AddUserManager<AuthenticatorUserManager>();
+        services.AddScoped<MultiFactorAuthentication>();
+        services.AddKeyedSingleton(MultiFactorAuthentication.ClockKey, TimeProvider.System);
 
         services.AddAuthentication(IdentityConstants.ApplicationScheme)
             .AddCookie(IdentityConstants.ApplicationScheme, options =>
@@ -43,13 +48,24 @@ internal static class Authentication
                 options.Events.OnValidatePrincipal = async context =>
                 {
                     var manager = context.HttpContext.RequestServices.GetRequiredService<SignInManager<ApplicationUser>>();
-                    if (await manager.ValidateSecurityStampAsync(context.Principal) is null)
+                    if (context.Principal?.HasClaim("amr", "mfa") != true
+                        || await manager.ValidateSecurityStampAsync(context.Principal) is not { TwoFactorEnabled: true })
                         context.RejectPrincipal();
                 };
+            })
+            .AddCookie(MultiFactorAuthentication.PendingScheme, options =>
+            {
+                options.Cookie.HttpOnly = true;
+                options.Cookie.SameSite = SameSiteMode.Strict;
+                options.ExpireTimeSpan = TimeSpan.FromMinutes(5);
+                options.SlidingExpiration = false;
             });
         services.AddOptions<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme)
             .Configure<IWebHostEnvironment, IConfiguration>((options, environment, configuration) =>
                 ConfigureCookie(options.Cookie, "LedgerLens.Session", AllowsLocalHttp(environment, configuration)));
+        services.AddOptions<CookieAuthenticationOptions>(MultiFactorAuthentication.PendingScheme)
+            .Configure<IWebHostEnvironment, IConfiguration>((options, environment, configuration) =>
+                ConfigureCookie(options.Cookie, "LedgerLens.Pending", AllowsLocalHttp(environment, configuration)));
 
         services.AddAuthorization();
         services.AddAntiforgery(options =>
@@ -86,6 +102,14 @@ internal static class Authentication
                     QueueLimit = 0,
                     Window = TimeSpan.FromMinutes(1)
                 }));
+            options.AddPolicy("mfa", context => RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.MapToIPv6().ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 30,
+                    QueueLimit = 0,
+                    Window = TimeSpan.FromMinutes(1)
+                }));
         });
     }
 
@@ -108,7 +132,7 @@ internal static class Authentication
         var auth = api.MapGroup("/auth").WithTags("Session");
         auth.MapGet("/csrf", (HttpContext context, IAntiforgery antiforgery) =>
             Results.Ok(new { token = antiforgery.GetAndStoreTokens(context).RequestToken }));
-        auth.MapPost("/login", LoginAsync).RequireRateLimiting("login");
+        MultiFactorAuthentication.MapEndpoints(auth);
         auth.MapPost("/logout", LogoutAsync).RequireAuthorization();
         auth.MapGet("/me", CurrentUserAsync).RequireAuthorization();
     }
@@ -128,45 +152,6 @@ internal static class Authentication
         return await next(invocation);
     }
 
-    private static readonly ApplicationUser DummyUser = new();
-    private static readonly PasswordHasher<ApplicationUser> DummyHasher = new();
-    private static readonly string DummyHash = DummyHasher.HashPassword(DummyUser, Guid.NewGuid().ToString());
-
-    private static async Task<IResult> LoginAsync(LoginRequest request, HttpContext context,
-        UserManager<ApplicationUser> users, SignInManager<ApplicationUser> signIn, LedgerLensDbContext db, CancellationToken ct)
-    {
-        if (context.User.Identity?.IsAuthenticated == true)
-            return Results.Conflict();
-
-        var email = request.Email?.Trim();
-        if (email is not { Length: > 0 and <= 256 } || request.Password is not { Length: > 0 and <= 256 })
-            return Results.Problem(title: "Invalid email or password.", statusCode: 401);
-
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        var user = await users.FindByEmailAsync(email);
-        var result = user is null
-            ? SignInResult.Failed
-            : await signIn.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true);
-
-        if (user is null || result.IsLockedOut)
-            DummyHasher.VerifyHashedPassword(DummyUser, DummyHash, request.Password);
-
-        db.AuditEvents.Add(new()
-        {
-            ActorId = result.Succeeded ? user?.Id : null,
-            Action = result.Succeeded ? "session.login" : result.IsLockedOut ? "session.locked" : "session.login_failed",
-            CorrelationId = context.TraceIdentifier
-        });
-        await db.SaveChangesAsync(ct);
-        await transaction.CommitAsync(ct);
-
-        if (!result.Succeeded)
-            return Results.Problem(title: "Invalid email or password.", statusCode: 401);
-
-        await signIn.SignInAsync(user!, isPersistent: false);
-        return Results.NoContent();
-    }
-
     private static async Task<IResult> LogoutAsync(HttpContext context, UserManager<ApplicationUser> users,
         SignInManager<ApplicationUser> signIn, LedgerLensDbContext db, CancellationToken ct)
     {
@@ -182,6 +167,7 @@ internal static class Authentication
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         await signIn.SignOutAsync();
+        await context.SignOutAsync(MultiFactorAuthentication.PendingScheme);
         return Results.NoContent();
     }
 
@@ -193,5 +179,4 @@ internal static class Authentication
             : Results.Ok(new { user.Id, user.Email });
     }
 
-    private sealed record LoginRequest(string? Email, string? Password);
 }

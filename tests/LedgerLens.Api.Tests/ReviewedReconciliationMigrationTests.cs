@@ -153,7 +153,9 @@ public sealed class ReviewedReconciliationMigrationTests
                 await nativeM5.CommitAsync(Ct);
             }
             await migrator.Database.MigrateAsync(Ct);
-            Assert.EndsWith("TemporalMarketplaceM6", (await migrator.Database.GetAppliedMigrationsAsync(Ct)).Last());
+            var migrated = (await migrator.Database.GetAppliedMigrationsAsync(Ct)).ToArray();
+            Assert.Contains(migrated, entry => entry.EndsWith("TemporalMarketplaceM6", StringComparison.Ordinal));
+            Assert.EndsWith("AuthenticatorTokenPermissions", migrated.Last());
             Assert.Equal(500, (await db.AllocationReversals.AsNoTracking().SingleAsync(Ct)).AmountMinor);
             Assert.Equal(decision.Id, (await db.InvestigationDecisions.AsNoTracking().SingleAsync(Ct)).Id);
             Assert.Equal(observation.Evidence, (await db.InvestigationObservations.AsNoTracking().SingleAsync(Ct)).Evidence);

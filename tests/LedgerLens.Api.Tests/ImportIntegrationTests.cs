@@ -260,7 +260,7 @@ public sealed class ImportIntegrationTests
         Assert.Equal(2, (await ConfirmAsync(user, id, preview)).Inserted);
     }
 
-    private static async Task<(Guid, (ApplicationUser User, string Password))> SetUpAsync(PostgreSqlApplication app, string accountKey = "acct")
+    private static async Task<(Guid, TestIdentity)> SetUpAsync(PostgreSqlApplication app, string accountKey = "acct")
     {
         var admin = await app.CreateUserAsync();
         var analyst = await app.CreateUserAsync();

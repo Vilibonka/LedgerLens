@@ -31,9 +31,10 @@ export function ThemeSelector() {
   </div>
 }
 
-export default function WorkspaceShell({ user, memberships, selected, view, onOrganization, navigate, onLogout, signingOut, children }: {
+export default function WorkspaceShell({ user, memberships, selected, view, onOrganization, navigate, onLogout, onAccountSecurity, signingOut, children }: {
   user: CurrentUser; memberships: Membership[]; selected?: Membership; view: View
-  onOrganization: (id: string) => void; navigate: (view: View) => void; onLogout: () => void; signingOut: boolean; children: ReactNode
+  onOrganization: (id: string) => void; navigate: (view: View) => void; onLogout: () => void; onAccountSecurity: () => void
+  signingOut: boolean; children: ReactNode
 }) {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -83,6 +84,7 @@ export default function WorkspaceShell({ user, memberships, selected, view, onOr
         <div className="shell-tools">
           <ThemeSelector />
           <div className="user-controls"><div><span className="user-email">{user.email}</span>{selected && <small>{roleLabels[selected.role]}</small>}</div>
+            <button type="button" onClick={onAccountSecurity}>Account security</button>
             <button type="button" onClick={onLogout} disabled={signingOut}>{signingOut ? "Signing out…" : "Sign out"}</button>
           </div>
         </div>

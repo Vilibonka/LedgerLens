@@ -53,6 +53,21 @@ class PassiveCaptureTests(unittest.TestCase):
 
     @patch("capture.sleep")
     @patch("capture.HTTPConnection")
+    def test_omits_mfa_provisioning_and_recovery_material(self, connection, _sleep):
+        journey = Journey(8080, [], [], "Auditor")
+        headers = {"Cache-Control": "no-store", "Content-Type": "application/json"}
+        for path, method, payload, body in (
+            ("status", "GET", b'{"key":"synthetic-totp-key","uri":"synthetic-uri"}', None),
+            ("complete", "POST", b'{"recoveryCodes":["synthetic-recovery-code"]}', {"code": "fixture-code"}),
+        ):
+            self.fixture_response(connection, payload, headers)
+            self.assertEqual(payload, journey.request("/api/v1/auth/mfa/" + path, method=method, body=body))
+        archive = json.dumps(journey.archive)
+        for value in ("synthetic-totp-key", "synthetic-uri", "synthetic-recovery-code", "fixture-code"):
+            self.assertNotIn(value, archive)
+
+    @patch("capture.sleep")
+    @patch("capture.HTTPConnection")
     def test_requires_no_store_and_attachment_metadata_for_financial_downloads(self, connection, _sleep):
         expected = {
             "Cache-Control": "private, no-store",

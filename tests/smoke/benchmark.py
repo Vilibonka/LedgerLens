@@ -39,7 +39,7 @@ def login(client, credentials):
     try:
         client.login(credentials)
     except AssertionError as error:
-        if not str(error).endswith("returned 429, expected 204"):
+        if "returned 429, expected " not in str(error):
             raise
         print("Waiting for the existing login window to reset outside the measured workload.", file=sys.stderr, flush=True)
         sleep(60)

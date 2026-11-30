@@ -1,10 +1,12 @@
+name: ledgerlens-alpine
+
 services:
   db:
     image: ${COMPOSE_PROJECT_NAME:-ledgerlens}-db
     pull_policy: never
     build:
       context: infrastructure/postgres
-      target: bookworm
+      target: alpine-candidate
     environment:
       POSTGRES_DB: ledgerlens
       POSTGRES_USER: ledgerlens_owner
@@ -14,7 +16,7 @@ services:
     ports:
       - "127.0.0.1:${LEDGERLENS_DB_PORT:-5433}:5432"
     volumes:
-      - postgres-m2-data:/var/lib/postgresql
+      - postgres-alpine-data:/var/lib/postgresql
       - ./infrastructure/postgres/10-ledgerlens-roles.sql:/docker-entrypoint-initdb.d/10-ledgerlens-roles.sql:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "ledgerlens_runtime", "-d", "ledgerlens"]
@@ -64,5 +66,5 @@ services:
       start_period: 5s
 
 volumes:
-  postgres-m2-data:
+  postgres-alpine-data:
   app-keys:

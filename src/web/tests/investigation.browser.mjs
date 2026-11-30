@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { readFile, readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { chromium } from "playwright"
-import { navigateWorkspace } from "./workspace.browser.mjs"
+import { signInWithAuthenticator, navigateWorkspace } from "./workspace.browser.mjs"
 
 const chunks = []
 for await (const chunk of process.stdin) chunks.push(chunk)
@@ -17,9 +17,7 @@ try {
 
   async function signIn(role) {
     const account = settings[role]
-    await page.getByLabel("Email").fill(account.email)
-    await page.getByLabel("Password").fill(account.password)
-    await button("Sign in").click()
+    await signInWithAuthenticator(page, account)
     await page.getByRole("combobox", { name: "Organization", exact: true }).selectOption(settings.organization)
   }
 

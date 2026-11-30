@@ -4,5 +4,6 @@
     <ProjectReference Include="../LedgerLens.Infrastructure/LedgerLens.Infrastructure.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="Otp.NET" />
   </ItemGroup>
 </Project>

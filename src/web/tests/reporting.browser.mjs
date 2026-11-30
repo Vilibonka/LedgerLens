@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { readFile } from "node:fs/promises"
 import { chromium } from "playwright"
-import { navigateWorkspace, reviewScreenshot } from "./workspace.browser.mjs"
+import { signInWithAuthenticator, navigateWorkspace, reviewScreenshot } from "./workspace.browser.mjs"
 
 const chunks = []
 for await (const chunk of process.stdin) chunks.push(chunk)
@@ -24,9 +24,7 @@ try {
   const bankFilter = page.getByRole("form", { name: "Bank booking filters" })
 
   async function login(identity) {
-    await page.getByLabel("Email", { exact: true }).fill(identity.email)
-    await page.getByLabel("Password", { exact: true }).fill(identity.password)
-    await button("Sign in").click()
+    await signInWithAuthenticator(page, identity)
     await page.getByLabel("Organization", { exact: true }).selectOption(organization)
   }
 

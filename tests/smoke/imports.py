@@ -40,7 +40,24 @@ class Api:
         return json.loads(data) if data else None
 
     def login(self, credentials):
-        self.request("/auth/login", method="POST", body=json.dumps(credentials).encode(), protect=True, expected=204)
+        password = {key: credentials[key] for key in ("email", "password")}
+        challenge = self.json("/auth/login", method="POST", body=json.dumps(password).encode(),
+                              protect=True, expected=202)
+        if challenge["step"] == "enroll":
+            key = self.json("/auth/mfa/status")["key"]
+            result = self.json("/auth/mfa/complete", method="POST",
+                               body=json.dumps({"code": authenticator_code(key)}).encode(), protect=True)
+            credentials["recoveryCodes"] = result["recoveryCodes"]
+        else:
+            codes = credentials["recoveryCodes"]
+            self.request("/auth/mfa/complete", method="POST",
+                         body=json.dumps({"code": codes[0], "recovery": True}).encode(), protect=True, expected=204)
+            del codes[0]
+
+
+def authenticator_code(key):
+    return subprocess.run(["node", "src/web/tests/authenticator.mjs", "--stdin"],
+                          input=key, capture_output=True, text=True, check=True).stdout
 
 
 def compose(*arguments, **options):

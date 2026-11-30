@@ -27,9 +27,9 @@ export async function api<T>(path: string, request?: RequestInit): Promise<T> {
   return (response.status === 204 ? undefined : await response.json()) as T
 }
 
-export async function postSession(path: "/auth/login" | "/auth/logout", body?: object) {
+export async function postSession<T = void>(path: "/auth/login" | "/auth/logout" | `/auth/mfa/${string}`, body?: object) {
   const { token } = await api<{ token: string }>("/auth/csrf")
-  await api<void>(path, {
+  return api<T>(path, {
     method: "POST",
     headers: { "X-CSRF-TOKEN": token, ...(body && { "Content-Type": "application/json" }) },
     body: body && JSON.stringify(body),

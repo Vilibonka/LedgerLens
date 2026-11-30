@@ -466,5 +466,5 @@ public sealed class ReconciliationIntegrationTests
     }
 
     internal sealed record Fixture(Guid OrganizationId, Guid FirstAccount, Guid SecondAccount, Guid InvoiceId, Guid BankBatchId,
-        (ApplicationUser User, string Password) Finance);
+        TestIdentity Finance);
 }

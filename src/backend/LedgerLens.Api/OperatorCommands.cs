@@ -18,6 +18,8 @@ internal static class OperatorCommands
         if (args is ["migrate"])
         {
             await db.Database.MigrateAsync();
+            var store = (RecoveryCodeUserStore)scope.ServiceProvider.GetRequiredService<IUserStore<ApplicationUser>>();
+            await store.ProtectLegacyCodesAsync();
             return 0;
         }
 

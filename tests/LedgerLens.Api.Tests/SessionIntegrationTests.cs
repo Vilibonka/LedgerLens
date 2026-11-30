@@ -28,8 +28,8 @@ public sealed class SessionIntegrationTests
 
         using var missingToken = await PostgreSqlApplication.LoginAsync(browser, account.User, account.Password, csrf: false);
         Assert.Equal(HttpStatusCode.BadRequest, missingToken.StatusCode);
-        using var login = await PostgreSqlApplication.LoginAsync(browser, account.User, account.Password);
-        Assert.Equal(HttpStatusCode.NoContent, login.StatusCode);
+        using var login = await PostgreSqlApplication.CompleteSignInAsync(browser, account);
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
         var header = login.Headers.GetValues("Set-Cookie").Single(value => value.StartsWith("__Host-LedgerLens.Session="));
         Assert.Contains("; path=/", header, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("; domain=", header, StringComparison.OrdinalIgnoreCase);
@@ -53,7 +53,7 @@ public sealed class SessionIntegrationTests
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<LedgerLensDbContext>();
         var events = await db.AuditEvents.Where(value => value.ActorId == account.User.Id).OrderBy(value => value.OccurredAt).ToListAsync(Ct);
-        Assert.Equal(["session.login", "session.logout"], events.Select(value => value.Action));
+        Assert.Equal(["session.login", "session.logout", "session.mfa_enrolled"], events.Select(value => value.Action).Order());
         Assert.All(events, value =>
         {
             Assert.Null(value.OrganizationId);

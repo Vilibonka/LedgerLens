@@ -20,6 +20,8 @@ ASP.NET Core Identity handles password hashing, lockout, and sign-in. Sessions e
 
 Obtain a request token from `GET /api/v1/auth/csrf` and send it in `X-CSRF-TOKEN` for unsafe API methods. Refresh the token after the session identity changes. Login allows ten attempts per minute per observed IP per app process. Identity locks an account for fifteen minutes after five failed password checks. Failed and locked accounts receive the same generic authentication response. Operator commands create accounts and bootstrap the only administrator of a new organization using a password supplied on stdin. Account and organization creation, membership changes, and their audit records use transactions.
 
+The password endpoint creates a pending challenge in a separate five-minute cookie. A matching account, challenge nonce and security stamp are required to verify TOTP or redeem a recovery code. An unenrolled account receives only the enrollment workflow. Only completion issues the application cookie with an MFA claim. Identity lockout counts password and factor failures. The factor endpoints also limit requests to 30 per observed IP per minute. PostgreSQL serializes MFA changes on the account row and persists TOTP step consumption, recovery redemption, challenge consumption, credential changes and audit events atomically. Only the current 30-second server UTC step is valid. See [authenticator and recovery](../SECURITY.md#authenticator-and-recovery).
+
 ### Authorization matrix
 
 | Operation | Administrator | Finance Analyst | Reviewer | Auditor |

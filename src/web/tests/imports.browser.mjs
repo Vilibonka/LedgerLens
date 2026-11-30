@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { chromium } from "playwright"
-import { navigateWorkspace } from "./workspace.browser.mjs"
+import { signInWithAuthenticator, navigateWorkspace } from "./workspace.browser.mjs"
 
 const input = []
 for await (const chunk of process.stdin) input.push(chunk)
@@ -13,9 +13,7 @@ try {
   const errors = []
   page.on("pageerror", (error) => errors.push(error.message))
   await page.goto(settings.origin)
-  await page.getByLabel("Email").fill(settings.credentials.email)
-  await page.getByLabel("Password").fill(settings.credentials.password)
-  await page.getByRole("button", { name: "Sign in", exact: true }).click()
+  await signInWithAuthenticator(page, settings.credentials)
   await navigateWorkspace(page, "Data imports")
 
   const xmlFile = join(settings.fixtures, "invoice-normal.xml")

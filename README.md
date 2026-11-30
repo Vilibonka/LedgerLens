@@ -17,7 +17,9 @@ docker compose config --quiet
 docker compose up --build --wait
 ```
 
-Compose builds the application and the patched PostgreSQL 18 Bookworm image. PostgreSQL initializes three separate identities on the first start. The one-shot `migrate` service applies the checked-in EF Core migrations before the application starts. M2 uses a new database volume, preserving the M1 volume. To apply migrations on demand after building the images, use `docker compose run --rm migrate`. The migrator must own the database objects, and the runtime login must be named `ledgerlens_runtime`.
+Fresh installations use the patched PostgreSQL 18 Alpine image, the `ledgerlens-alpine` Compose project and its own database volume. Existing Bookworm installations can use `docker compose -f compose.yaml -f compose.bookworm.yaml` with their original project name, environment and volume. See the [logical migration and rollback procedure](docs/POSTGRESQL_MIGRATION.md) before moving any data.
+
+PostgreSQL initializes three separate identities on the first start. The one-shot `migrate` service applies the checked-in EF Core migrations before the application starts. To apply migrations on demand after building the images, use `docker compose run --rm migrate`. The migrator must own the database objects, and the runtime login must be named `ledgerlens_runtime`.
 
 ### Bootstrap and sign in
 
@@ -28,7 +30,7 @@ docker compose exec app dotnet LedgerLens.Api.dll bootstrap-admin example "Examp
 docker compose exec app dotnet LedgerLens.Api.dll create-user reviewer@example.test
 ```
 
-Copy the IDs printed by the commands. Open [the local workspace](http://127.0.0.1:8080). Sign in with the administrator account and select **Members**. To assign the reviewer, send the following from the browser console while signed in as this organization's administrator. Replace the two identifiers with the printed values.
+Copy the IDs printed by the commands. Open [the local workspace](http://127.0.0.1:8080). Enter the administrator password, enroll an authenticator on first sign-in and save the recovery codes privately. After verification, select **Members**. To assign the reviewer, send the following from the browser console while signed in as this organization's administrator. Replace the two identifiers with the printed values. Each reviewer, analyst and auditor enrolls their own authenticator at first sign-in. [Authenticator and recovery](SECURITY.md#authenticator-and-recovery)
 
 ```js
 const organizationId = "<organization ID>"
@@ -172,11 +174,14 @@ done
 docker compose restart app
 docker compose up -d --wait
 python3 tests/smoke/investigation.py --advanced
+docker compose restart app
+docker compose up -d --wait
+python3 -B tests/smoke/authentication.py
 ```
 
 The [M8 benchmark report](docs/BENCHMARKS.md) includes commands for the seeded engine comparisons and separate PostgreSQL and HTTP measurements.
 
-The [M9 security assessment](docs/SECURITY_ASSESSMENT.md) records the focused security results and reproduction commands. See the [security policy](SECURITY.md#deployment-settings) for HTTPS and Data Protection configuration.
+M9 is complete for the owner-approved, synthetic-data portfolio scope using default PostgreSQL Alpine. Its evidence covers security hardening, automated regression and scanner results, authenticated passive ZAP and agent-assisted functional security checks. Authenticated active DAST, owner-led manual assessment, independent third-party assessment and production-topology checks are deferred. Production readiness remains unverified. [Assessment and reproduction commands](docs/SECURITY_ASSESSMENT.md) · [Future security assurance](docs/ROADMAP.md#future-security-assurance) · [HTTPS and Data Protection settings](SECURITY.md#deployment-settings)
 
 Run the smoke check and PostgreSQL tests against a disposable local Compose instance. Integration tests create synthetic rows that persist until the test database is retired. The populated-M4 upgrade test creates and drops its own temporary database using the local Compose owner connection. The smoke check queries PostgreSQL, verifies the served frontend, briefly stops the database to test the health contract, and restarts it. CI also uses [Gitleaks](https://github.com/gitleaks/gitleaks) to scan Git history and the checked-out files. To scan an uncommitted local worktree, copy only the files intended for Git into a temporary directory.
 

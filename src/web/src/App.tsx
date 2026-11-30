@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import FinancialWorkspace from "./FinancialWorkspace"
 import InvestigationWorkspace from "./InvestigationWorkspace"
@@ -13,6 +13,7 @@ import ReportingWorkspace from "./ReportingWorkspace"
 import WorkspaceShell, { Brand, ThemeSelector, type View } from "./WorkspaceShell"
 import { PageHeader } from "./WorkspaceUi"
 import type { Filters, ReportKind } from "./reportingModel"
+import { AccountSecurity, Login } from "./SessionForms"
 
 type Session =
   | { kind: "loading" | "anonymous" | "error" }
@@ -28,44 +29,6 @@ async function getSession(signal?: AbortSignal): Promise<Session> {
   }
 }
 
-function Login({ onLogin }: { onLogin: () => Promise<void> }) {
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (busy) return
-    const data = new FormData(event.currentTarget)
-    setBusy(true)
-    setMessage(null)
-    try {
-      await postSession("/auth/login", { email: data.get("email"), password: data.get("password") })
-      await onLogin()
-    } catch (error) {
-      setMessage(error instanceof ApiError && error.status === 401 ? "Invalid email or password."
-        : error instanceof ApiError && error.status === 429 ? "Too many attempts. Wait a minute and try again."
-        : "Sign-in is unavailable. Try again.")
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <main className="workspace login-workspace">
-      <form className="login-panel" onSubmit={(event) => void submit(event)}>
-        <h1>Sign in</h1>
-        <p className="intro">Access your LedgerLens organization.</p>
-        <label htmlFor="email">Email</label>
-        <input id="email" name="email" type="email" autoComplete="username" required maxLength={256} />
-        <label htmlFor="password">Password</label>
-        <input id="password" name="password" type="password" autoComplete="current-password" required maxLength={256} />
-        {message && <p className="error-text" role="alert">{message}</p>}
-        <Button type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
-      </form>
-    </main>
-  )
-}
-
 export default function App() {
   const [session, setSession] = useState<Session>({ kind: "loading" })
   const [organizationId, setOrganizationId] = useState<string | null>(null)
@@ -75,6 +38,7 @@ export default function App() {
   const [publicStatus, setPublicStatus] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState(false)
+  const [accountSecurity, setAccountSecurity] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -90,6 +54,7 @@ export default function App() {
   }
 
   function navigate(next: View, id?: string) {
+    setAccountSecurity(false)
     setReference(id)
     setView(next)
   }
@@ -181,8 +146,9 @@ export default function App() {
   }
 
   return <WorkspaceShell user={session.user} memberships={session.memberships} selected={selected} view={active} navigate={navigate}
-    onOrganization={(id) => { setOrganizationId(id); resetWorkspace() }} onLogout={() => void logout()} signingOut={signingOut}>
+    onOrganization={(id) => { setOrganizationId(id); resetWorkspace() }} onLogout={() => void logout()} signingOut={signingOut}
+    onAccountSecurity={() => setAccountSecurity(true)}>
     {signOutError && <p className="session-error" role="alert">Sign-out failed. Try again.</p>}
-    <div key={selected?.id}>{workspace()}</div>
+    {accountSecurity ? <AccountSecurity close={() => setAccountSecurity(false)} /> : <div key={selected?.id}>{workspace()}</div>}
   </WorkspaceShell>
 }

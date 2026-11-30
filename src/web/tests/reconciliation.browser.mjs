@@ -1,7 +1,7 @@
 import { readFile, readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { chromium } from "playwright"
-import { navigateWorkspace } from "./workspace.browser.mjs"
+import { signInWithAuthenticator, navigateWorkspace } from "./workspace.browser.mjs"
 
 const chunks = []
 for await (const chunk of process.stdin) chunks.push(chunk)
@@ -14,9 +14,7 @@ try {
   page.on("pageerror", (error) => errors.push(error.message))
 
   async function signIn(account) {
-    await page.getByLabel("Email").fill(account.email)
-    await page.getByLabel("Password").fill(account.password)
-    await page.getByRole("button", { name: "Sign in", exact: true }).click()
+    await signInWithAuthenticator(page, account)
     await page.getByRole("combobox", { name: "Organization", exact: true }).selectOption(settings.organization)
   }
 

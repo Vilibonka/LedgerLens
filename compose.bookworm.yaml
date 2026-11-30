@@ -1,0 +1,11 @@
+name: ledgerlens
+
+services:
+  db:
+    build:
+      target: bookworm
+    volumes:
+      - postgres-m2-data:/var/lib/postgresql
+
+volumes:
+  postgres-m2-data:

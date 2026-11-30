@@ -34,3 +34,20 @@ var invoice = await db.Invoices.AsNoTracking()
 - For a write change, review rollback, competing operations, duplicate keys and stale evidence. Use real PostgreSQL connections and inspect final balances and audit records.
 - Update lockfiles through the relevant package manager, scan direct and transitive dependencies and the image, and review the advisory's affected component and exposure. Keep scanner evidence private until sanitized.
 - Reproduce the focused checks in the [assessment](SECURITY_ASSESSMENT.md) and compare one ASVS requirement against the code, tests and its documented limits.
+
+## Project-owner verification
+
+The [Turkish project-owner checklist](M9_OWNER_CHECKLIST.md) provides local setup, exact steps and pass/fail criteria.
+
+Use an isolated local instance, two synthetic organizations and separate Administrator, Finance Analyst, Reviewer and Auditor accounts. Record the commit, date, profile, role and fixture ID for each check. Record the expected and observed result and the outcome. Keep screenshots and response excerpts private and remove emails, cookies, provisioning material, codes and original documents from evidence.
+
+| Check | Expected result and evidence to retain |
+|---|---|
+| Enroll an authenticator, then verify a new sign-in | The password step keeps financial views behind enrollment or verification. A valid current code completes sign-in. A code that was already accepted or has rolled over keeps a new challenge restricted. Record the screen transitions and status codes with all code values omitted. |
+| Sign in with a recovery code and try the same code again | The first use completes sign-in. The second is rejected. Regenerating codes invalidates the previous set. Record outcomes and relevant audit action names with all codes omitted. |
+| Replace the authenticator or sign out with another session open | The old session loses protected access. The previous authenticator and recovery codes fail after replacement. Record the order of the events and the two sessions' outcomes. |
+| Switch organizations and inspect access with each role | Each role sees only its assigned organization's resources. Only the assigned Reviewer can post a reasoned review decision. Retain a role-by-operation matrix with the permitted and denied outcomes. |
+| Review a suggested allocation with the preparer and a separate Reviewer | The preparer is denied. A separate authorized Reviewer can post a valid decision. An amount above the available balance is rejected. Compare balances before and after and record the action and correlation IDs. |
+| Inspect the posted decision and a compensating reversal as Auditor | Original evidence and the posting survive the reversal. Balance changes match the compensating entry. Audit links and reason remain available. Record the before and after totals, action names and replay result. |
+
+The project owner deferred the manual assessment and independent third-party assessment to future security assurance. The walkthrough remains available for owner verification. Automated scanning, agent-assisted source review and functional checks have their own evidence in the assessment. [Portfolio scope decision](PLAN.md#m9-portfolio-scope-decision) · [Future security assurance](ROADMAP.md#future-security-assurance) · [Recorded assessment](SECURITY_ASSESSMENT.md)

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { join } from "node:path"
 import { chromium } from "playwright"
-import { navigateWorkspace } from "./workspace.browser.mjs"
+import { signInWithAuthenticator, navigateWorkspace } from "./workspace.browser.mjs"
 
 const input = []
 for await (const chunk of process.stdin) input.push(chunk)
@@ -15,9 +15,7 @@ try {
   const proposals = () => page.getByRole("heading", { name: "Combined payment proposals" }).locator("..")
 
   async function signIn(role) {
-    await page.getByLabel("Email").fill(settings[role].email)
-    await page.getByLabel("Password").fill(settings[role].password)
-    await button("Sign in").click()
+    await signInWithAuthenticator(page, settings[role])
     await page.getByRole("combobox", { name: "Organization", exact: true }).selectOption(settings.organization)
   }
 

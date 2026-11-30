@@ -17,10 +17,10 @@ from uuid import uuid4
 ROOT = Path(__file__).resolve().parents[2]
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(ROOT), str(ROOT / "tests" / "smoke")]
-from imports import compose, provision
+from imports import authenticator_code, compose, provision
 from tools.generate_import_fixtures import generate_investigation, generate_marketplace
 
-MAX_MESSAGES = 128
+MAX_MESSAGES = 152
 MAX_BODY_BYTES = 1024 * 1024
 SENSITIVE_HEADERS = {"cookie", "x-csrf-token", "authorization"}
 UUID = re.compile(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
@@ -109,6 +109,8 @@ class Journey:
         self.evidence.append(entry)
         if path == "/api/v1/auth/csrf":
             archive_text = '{"token":"[omitted]"}'
+        elif path.startswith("/api/v1/auth/mfa/"):
+            archive_text = "{}"
         elif path == "/api/v1/auth/me" and code == 200:
             archive_text = '{"id":"[omitted]","email":"fixture@example.test"}'
         else:
@@ -144,7 +146,14 @@ class Journey:
         return self.read_json("/api/v1/auth/csrf")["token"]
 
     def sign_in(self, credentials, organization, role):
-        self.request("/api/v1/auth/login", 204, method="POST", body=credentials, protected=True)
+        password = {key: credentials[key] for key in ("email", "password")}
+        challenge = self.post_json("/api/v1/auth/login", password, expected=202)
+        self.request("/api/v1/organizations", 401)
+        enrollment = challenge["step"] == "enroll"
+        if enrollment:
+            credentials["authenticatorKey"] = self.read_json("/api/v1/auth/mfa/status")["key"]
+        self.request("/api/v1/auth/mfa/complete", 200 if enrollment else 204, method="POST",
+                     body={"code": authenticator_code(credentials["authenticatorKey"])}, protected=True)
         user = self.read_json("/api/v1/auth/me")
         memberships = self.read_json("/api/v1/organizations")
         if user["email"] != credentials["email"] or not any(

@@ -13,8 +13,16 @@ M0 and M1 are authorized. Each later milestone starts with separate approval. Fi
 | **M6** | Primary product differentiators. Add marketplace settlement, order and refund records, effective-dated rules, historical reconstruction, replay, and counterfactual investigation. Verify boundaries, overlap, missing rules, refunds, component rounding, and reproducibility after publication changes. |
 | **M7** | Add dashboards, reports, and protected CSV export. Assert reported totals, denominators, aging, and derived import statistics against the independently defined golden dataset. |
 | **M8** | Evaluate bounded subset-sum and compare to the earlier strategy. Benchmark 1,000, 10,000, and, where hardware permits, 100,000 records. Report precision, recall, false positives, unresolved rate, execution time, memory, and import throughput. Add OR-Tools if measured benefit justifies it. |
-| **M9** | Perform local OWASP ZAP baseline and authenticated DAST, controlled manual penetration testing, secure code review, SAST including useful LedgerLens rules, SCA, secret scanning, and SBOM generation. Link selected OWASP ASVS controls to evidence. Classify and track findings, add security regression tests, and verify remediation. Close high and critical findings before exit. |
+| **M9** | Harden the synthetic-data portfolio application. Record secure code review, SAST with LedgerLens rules, SCA, secret scanning, SBOMs, security CI checks, authenticated passive ZAP, and agent-assisted functional security verification. Track findings, verify fixes with security regressions, and map selected ASVS controls to evidence. The supported default PostgreSQL Alpine configuration must pass the critical and high severity gate and have no unresolved confirmed critical or high findings. |
 | **M10** | Produce a repeatable demo, migration and restore rehearsal, and portfolio documentation. Deployment and publication require approval. |
+
+## M9 portfolio scope decision
+
+On 2026-12-01, the project owner approved M9 as security hardening and scoped verification for the isolated, synthetic-data portfolio application using the default PostgreSQL Alpine configuration. The approval accepts no unresolved confirmed critical or high findings. Legacy Bookworm advisory triage stays open.
+
+Authenticated active DAST, project-owner manual penetration testing and security assessment, independent third-party assessment, production reverse-proxy verification, distributed rate-limiting verification, and production key-management verification are deferred to a separate milestone. M9 closure records local evidence only. Production readiness and independent security assurance remain unverified. [Future security assurance acceptance criteria](ROADMAP.md#future-security-assurance)
+
+## Verification and financial safeguards
 
 Use stable source ordering and bounded candidate sets. Initial matching uses exact validated references. M5 adds normalized references and 30-day context for suggestions. Illustrative scores are 100 for exact reference, 80 for normalized reference, and 60 for corroborated amount/date/counterparty evidence. Any unresolved evidence or source conflict requires review independently of the score.
 
