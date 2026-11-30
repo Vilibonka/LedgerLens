@@ -52,6 +52,7 @@ jobs:
         run: |
           dotnet package list --project LedgerLens.slnx --no-restore --include-transitive --vulnerable --format json \
             > "$RUNNER_TEMP/nuget-audit.json"
+          python3 security/check-advisories.py nuget "$RUNNER_TEMP/nuget-audit.json"
 
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:

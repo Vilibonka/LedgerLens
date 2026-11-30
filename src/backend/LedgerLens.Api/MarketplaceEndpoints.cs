@@ -89,7 +89,7 @@ internal static class MarketplaceEndpoints
 
         input = input with { HistoricalRecordedCutoff = request.RecordedCutoff.HasValue };
         var outcome = SettlementEngine.Calculate(input);
-        var observations = input.HistoricalRecordedCutoff ? [] : Observations(input, outcome);
+        var observations = input.HistoricalRecordedCutoff ? Array.Empty<Discrepancy>() : Observations(input, outcome);
         var snapshot = ReconciliationEvidence.Serialize(input);
         var result = ReconciliationEvidence.Serialize(outcome);
 

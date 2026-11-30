@@ -33,7 +33,7 @@ try {
     await page.getByLabel("Email").fill(settings[role].email)
     await page.getByLabel("Password").fill(settings[role].password)
     await button("Sign in").click()
-    await page.getByLabel("Organization").selectOption(organization)
+    await page.getByRole("combobox", { name: "Organization", exact: true }).selectOption(organization)
   }
 
   async function signOut() {

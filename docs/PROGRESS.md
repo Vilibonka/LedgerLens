@@ -9,6 +9,20 @@ Verified on 2026-11-30.
 - **M6** is implemented and verified locally. Marketplace settlements use immutable temporal rules, traceable source components, reviewed bank and refund decisions, historical balances, deterministic replay and read-only scenarios. See the [marketplace contract and demo](TEMPORAL_FINANCIAL_RULES.md).
 - **M7** is implemented and verified locally. The organization workspace adds role-aware navigation, persistent themes, a financial dashboard, seven filterable reports and audited CSV downloads.
 - **M8** is implemented and verified locally. Combined payment proposals use a bounded search and the existing review workflow. Engine, PostgreSQL and HTTP benchmark results are recorded with reproduction commands.
+- **M9 is blocked.** Local application hardening, a scoped security assessment and security CI integration are in place. See [M9 verification and blockers](#m9-verification-and-blockers).
+
+## M9 verification and blockers
+
+| Check | Result |
+|---|---|
+| Default PostgreSQL Bookworm | The non-root rebuild preserved existing volume compatibility and reproduced three saved reconciliation runs. The local Trivy gate still fails with three critical and 109 high raw advisory records. The finding register documents the MiniZip false positive and unresolved triage. |
+| PostgreSQL Alpine candidate | The local Trivy gate passed with zero critical and high records on a separate fresh volume. Alpine and Bookworm produced different sort orders under the same named locale. A move to Alpine requires a separate logical migration and collation and replay verification. Bookworm remains the default for existing volumes. |
+| Dynamic assessment | ZAP verified 123 passive HTTP exchanges across four signed-in roles and reported two informational alert types. Controlled authenticated active DAST and independent human assessment are outstanding. |
+| ASVS | 14 verified, eight partially verified, one failed, one not tested and one not applicable. MFA failed because sign-in currently uses a password as its only factor. |
+| Static and supply-chain checks | Five Semgrep rule fixtures passed. The strict scan of 95 targets reported zero findings and zero parser diagnostics. Gitleaks found no secrets in the scanned history or intended worktree. NuGet and npm reported no known vulnerable packages. CycloneDX 1.7 inventories passed schema validation. |
+| Regression and CI | Each PostgreSQL profile passed 109 .NET tests, including 44 real PostgreSQL tests, and six Playwright Chromium journeys. Locked build, frontend lint and type checking, six security helper tests and workflow syntax passed. Hosted CI execution is pending. |
+
+[Assessment and reproduction commands](SECURITY_ASSESSMENT.md) · [Finding dispositions](SECURITY_FINDINGS.md) · [ASVS matrix](ASVS_MATRIX.md)
 
 ## M8 verification
 

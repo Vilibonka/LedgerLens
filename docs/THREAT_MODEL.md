@@ -2,21 +2,23 @@
 
 The test and demonstration boundary is an authorized local LedgerLens instance using synthetic data. Abuse targets include account identity, financial state, imported evidence, audit history, and the build supply chain.
 
-| STRIDE concern | Trust boundary and planned verification |
-|---|---|
-| Spoofing | At the browser/API boundary, verify session identity, login limits, CSRF protection, logout, and expired-session behavior when M2 introduces Identity. |
-| Tampering | At the import/parser and API/database boundaries, check DTO allowlists, scoped writes, XML DTD and external resolution rejection, and transactional failure cases. |
-| Repudiation | At financial decisions and audit storage, test actor/decision attribution, required reasons, correlation, and append-only permissions for the application role. Direct DBA and backup access are outside that immutability guarantee. |
-| Information disclosure | At organization, browser, and logs boundaries, test object and list isolation, sanitized errors and logging, output encoding, and export safety. |
-| Denial of service | At uploads, API, database, and candidate evaluation, verify bounded parsing and computation, timeouts, and rate limits. |
-| Elevation of privilege | At membership checks, persistence, and CI, verify role restrictions, tenant constraints, limited runtime/CI privileges, and control of credential access. |
+| STRIDE and protected asset | Scenario and boundary | Mitigation and evidence | Remaining risk or disposition |
+|---|---|---|---|
+| Spoofing, session and request identity | A browser request attempts to use a former session or act without the user's consent. Browser → API → Identity. | SameSite and HttpOnly, secure deployment cookies, absolute expiration, per-request stamp validation, logout revocation and antiforgery for unsafe methods. `SessionIntegrationTests` and `DeploymentSecurityTests`. | Rate limits are per process. MFA, centralized limits and Internet exposure are outside the recorded verification. Follow the [deployment settings](../SECURITY.md#deployment-settings). |
+| Tampering, original evidence | Untrusted XML/CSV crosses the parser boundary or a preview is reused by another identity. Upload → staging → PostgreSQL. | Byte, parsing and preview limits, resolver disabled, strict identity and ownership, transactional import, retained source hashes. `ImportParserTests`, `ImportIntegrationTests`. | The storage lifecycle needs an operating capacity and retention policy. Original downloads remain untrusted files. |
+| Tampering, financial state and history | Concurrent or stale actions double-allocate money, overwrite historical rules or mutate a scenario. API → organization lock → finance engine and PostgreSQL. | Exact TRY minor units and protected shared bank capacity. Writes require a lock, revision and action key. Published versions and replay evidence are immutable. `ReconciliationIntegrationTests`, `InvestigationIntegrationTests`, `MarketplaceIntegrationTests`. | Database owner access can alter history. Saved replay is bounded by captured inputs and evidence. |
+| Repudiation, review and audit | A decision is denied by its actor or financial state commits without its audit record. Reviewer → transaction → audit store. | Actor attribution, reason, correlation, append-only runtime privileges, atomic decision and audit writes. `FinancialPersistenceTests`, `InvestigationIntegrationTests`. | A compromised runtime can append misleading events. Database owners and backup operators remain privileged. |
+| Information disclosure, tenant data and browser context | A user guesses a resource identifier or data leaks through browser embedding, caching, raw exports or logs. Organization → API → browser/download. | Scoped predicates and permissions, no-store API responses, hardened browser response headers, attachment originals and neutralized generated CSV. `OrganizationIntegrationTests`, `ReportingIntegrationTests`, `DeploymentSecurityTests`. | The database enforces tenant relationships. Read isolation relies on application predicates. Raw original CSV can contain spreadsheet formulas. |
+| Denial of service, API and finance engine | Untrusted records expand import, search, replay or reporting work. Parser/engine → DB. | Bounded requests, parser limits, candidate and search-state ceilings, deadlines and concurrency policies. `ImportParserTests`, `SubsetMatchingTests`, `ReconciliationIntegrationTests` and the [M8 benchmark](BENCHMARKS.md). | These results cover bounded synthetic workloads. Long-lived storage growth and multi-instance behavior require operations evidence. |
+| Elevation of privilege, role and database boundaries | A user elevates membership, reviews their own activity or bypasses financial approval. Organization → live role → database. | Server-side roles and live revalidation, self-approval restrictions, separate runtime and migrations identities and scoped foreign keys. `OrganizationIntegrationTests`, `FinancialPersistenceTests`, `InvestigationIntegrationTests`. | Administrator assignment is organization-local. Direct operator and migrator access remain privileged. |
+| Tampering and elevation, container and supply chain | An altered build input, dependency or image reaches runtime, or untrusted code obtains CI credentials. Registry and PR → CI → runtime image. | Locked restores, non-root application identity, read-only checkout credentials, pinned actions, dependency and secret gates, Trivy inventory and SBOMs. [Assessment and finding register](SECURITY_ASSESSMENT.md). | Review upstream image advisories and gate results before release. Hosted execution is pending. |
 
 ## M2 controls and limits
 
 - Identity password hashes, absolute sessions, per-request stamp validation, logout revocation, and CSRF tokens protect the browser/API boundary. Secure cookies are the deployment default. Login uses an in-process IP window plus Identity account lockout.
 - Organization membership and role checks apply to every scoped API operation. List and direct resource queries apply the organization predicate. Composite source and currency keys prevent invalid cross-organization database references.
 - The migration role owns database objects. The runtime role has narrow write grants and append-only access to audit and source history. The runtime still controls audit insertion, and database owners or backup operators can modify stored history. Authentication events omit password, email, cookie, and token material.
-- Local Compose uses unencrypted Data Protection key storage in a private app volume. Keep the volume private and configure protected key storage for a deployed instance. Direct HTTPS is supported. Forwarded scheme handling requires trusted-proxy deployment configuration.
+- Local Compose persists Data Protection keys in a private app directory. New image directories use owner-only permissions. The deployed profile can protect newly issued keys using a mounted RSA certificate. See [deployment settings](../SECURITY.md#deployment-settings).
 
 ## M3 ingestion controls
 
@@ -50,7 +52,7 @@ The marketplace parser shares import size, record count, CSRF and preview owners
 
 M1 starts dependency auditing and secret scanning, uses loopback bindings, and tests limited health responses. M2 through M8 add security regression tests as each trust boundary is implemented. M9 includes OWASP ZAP baseline and authenticated DAST, controlled manual penetration testing, project-specific Semgrep rules where they add coverage, manual secure code review, and SCA/SBOM. Use the authorized local application with synthetic roles and records.
 
-Record finding classification and severity, affected surface, owner, fix status, the regression check, and remediation verification evidence in project-controlled records. Track a focused [OWASP ASVS 5.0.0](https://asvs.owasp.org/downloads/) control-to-evidence matrix with control ID, scope, test or review artifact, result, and remaining gaps. Scanner results are one source of verification evidence.
+The [M9 assessment](SECURITY_ASSESSMENT.md) records the executed scope and reproduction commands. The [finding register](SECURITY_FINDINGS.md) tracks dispositions and verification. The [ASVS matrix](ASVS_MATRIX.md) links the selected controls to evidence.
 
 ## Reporting boundary
 

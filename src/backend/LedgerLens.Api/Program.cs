@@ -14,7 +14,11 @@ builder.Logging.AddJsonConsole(options =>
     options.UseUtcTimestamp = true;
 });
 
-builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 64 * 1024);
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.AddServerHeader = false;
+    options.Limits.MaxRequestBodySize = 64 * 1024;
+});
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -24,6 +28,7 @@ builder.AddLedgerLensAuthentication();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ImportAnalyzer>();
 builder.Services.AddHostedService<ExpiredImportCleanup>();
+using var keyEncryptionCertificate = isOperatorCommand ? null : builder.ConfigureLedgerLensKeyStorage();
 
 var app = builder.Build();
 
@@ -33,6 +38,7 @@ if (isOperatorCommand)
     return;
 }
 
+app.UseLedgerLensHttpSecurity();
 app.UseExceptionHandler();
 if (app.Environment.IsDevelopment())
     app.MapOpenApi();
@@ -40,20 +46,6 @@ if (app.Environment.IsDevelopment())
 if (app.Environment.WebRootFileProvider is not NullFileProvider)
     app.UseFileServer();
 
-var allowsLocalHttp = Authentication.AllowsLocalHttp(app.Environment, app.Configuration);
-app.Use(async (context, next) =>
-{
-    if (context.Request.Path.StartsWithSegments("/api/v1"))
-    {
-        context.Response.Headers.CacheControl = "no-store";
-        if (!context.Request.IsHttps && !(allowsLocalHttp && Authentication.IsLoopbackHost(context.Request.Host.Host)))
-        {
-            await Results.Problem(title: "HTTPS is required.", statusCode: 400).ExecuteAsync(context);
-            return;
-        }
-    }
-    await next(context);
-});
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();

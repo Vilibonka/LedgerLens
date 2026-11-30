@@ -1,0 +1,56 @@
+rules:
+  - id: ledgerlens-xml-dtd-processing
+    languages: [csharp]
+    message: Financial XML readers must prohibit DTD processing.
+    severity: ERROR
+    pattern: DtdProcessing.Parse
+    metadata:
+      cwe: CWE-611
+      asvs: v5.0.0-1.5.1
+
+  - id: ledgerlens-xml-url-resolver
+    languages: [csharp]
+    message: Financial XML readers must leave external entity resolution disabled.
+    severity: ERROR
+    pattern: new XmlUrlResolver(...)
+    metadata:
+      cwe: CWE-611
+      asvs: v5.0.0-1.5.1
+
+  - id: ledgerlens-interpolated-raw-sql
+    languages: [csharp]
+    message: Use EF's parameterized SQL API for interpolation and review tenant predicates.
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: $DB.FromSqlRaw($QUERY, ...)
+          - pattern: $DB.ExecuteSqlRaw($QUERY, ...)
+          - pattern: $DB.ExecuteSqlRawAsync($QUERY, ...)
+          - pattern: $DB.SqlQueryRaw<$TYPE>($QUERY, ...)
+      - metavariable-regex:
+          metavariable: $QUERY
+          regex: '^\$+"'
+    metadata:
+      cwe: CWE-89
+      asvs: v5.0.0-1.2.4
+
+  - id: ledgerlens-react-raw-html
+    languages: [typescript]
+    message: Render source records as React text. Raw HTML requires a separate review.
+    severity: ERROR
+    pattern: <$TAG ... dangerouslySetInnerHTML={$VALUE} ... />
+    metadata:
+      cwe: CWE-79
+      asvs: v5.0.0-1.2.1
+
+  - id: ledgerlens-python-subprocess-shell
+    languages: [python]
+    message: Pass an argument vector to subprocess with shell interpretation disabled.
+    severity: ERROR
+    pattern-either:
+      - pattern: subprocess.run(..., shell=True, ...)
+      - pattern: subprocess.Popen(..., shell=True, ...)
+      - pattern: subprocess.check_output(..., shell=True, ...)
+    metadata:
+      cwe: CWE-78
+      asvs: v5.0.0-1.2.5

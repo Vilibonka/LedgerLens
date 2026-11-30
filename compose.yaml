@@ -1,6 +1,10 @@
 services:
   db:
-    image: postgres:18.7-bookworm
+    image: ${COMPOSE_PROJECT_NAME:-ledgerlens}-db
+    pull_policy: never
+    build:
+      context: infrastructure/postgres
+      target: bookworm
     environment:
       POSTGRES_DB: ledgerlens
       POSTGRES_USER: ledgerlens_owner

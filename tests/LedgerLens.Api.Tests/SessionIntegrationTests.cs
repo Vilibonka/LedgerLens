@@ -30,7 +30,9 @@ public sealed class SessionIntegrationTests
         Assert.Equal(HttpStatusCode.BadRequest, missingToken.StatusCode);
         using var login = await PostgreSqlApplication.LoginAsync(browser, account.User, account.Password);
         Assert.Equal(HttpStatusCode.NoContent, login.StatusCode);
-        var header = login.Headers.GetValues("Set-Cookie").Single(value => value.StartsWith("LedgerLens.Session="));
+        var header = login.Headers.GetValues("Set-Cookie").Single(value => value.StartsWith("__Host-LedgerLens.Session="));
+        Assert.Contains("; path=/", header, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("; domain=", header, StringComparison.OrdinalIgnoreCase);
         Assert.True(header.Contains("secure", StringComparison.OrdinalIgnoreCase));
         Assert.True(header.Contains("httponly", StringComparison.OrdinalIgnoreCase));
         Assert.True(header.Contains("samesite=lax", StringComparison.OrdinalIgnoreCase));

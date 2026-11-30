@@ -16,7 +16,7 @@ LedgerLens uses one ASP.NET Core application and one PostgreSQL instance. Vite p
 
 ## Session and organization scope
 
-ASP.NET Core Identity handles password hashing, lockout, and sign-in. Sessions expire after an absolute 30 minutes. Protected requests validate the user's security stamp. Logout changes that stamp and clears the cookie, revoking all issued sessions for the account. Cookie and CSRF credentials are confined to same-origin requests. The session cookie is HttpOnly and SameSite Lax. The antiforgery cookie is HttpOnly and SameSite Strict. Production requires HTTPS by default. Development and the explicit loopback Compose setting allow local HTTP. Deployment must use HTTPS or a trusted TLS proxy whose forwarded scheme has been configured with known proxies. The local Data Protection key volume is private to the app and unencrypted at rest.
+ASP.NET Core Identity handles password hashing, lockout, and sign-in. Sessions expire after an absolute 30 minutes. Protected requests validate the user's security stamp. Logout changes that stamp and clears the cookie, revoking all issued sessions for the account. Cookie and CSRF credentials are confined to same-origin requests. The session cookie is HttpOnly and SameSite Lax. The antiforgery cookie is HttpOnly and SameSite Strict. The frontend and API require HTTPS by default, with internal health probes and explicit loopback development handling. Browser responses carry CSP, framing, referrer and MIME-sniffing policies. See [TLS and Data Protection configuration](../SECURITY.md#deployment-settings).
 
 Obtain a request token from `GET /api/v1/auth/csrf` and send it in `X-CSRF-TOKEN` for unsafe API methods. Refresh the token after the session identity changes. Login allows ten attempts per minute per observed IP per app process. Identity locks an account for fifteen minutes after five failed password checks. Failed and locked accounts receive the same generic authentication response. Operator commands create accounts and bootstrap the only administrator of a new organization using a password supplied on stdin. Account and organization creation, membership changes, and their audit records use transactions.
 
@@ -38,6 +38,11 @@ Obtain a request token from `GET /api/v1/auth/csrf` and send it in `X-CSRF-TOKEN
 | Request evidence or open an automatic allocation review |  | Yes | Evidence request |  |
 | Confirm or reject candidates, post or reverse allocations, resolve or reopen cases |  |  | Yes |  |
 | Read organization audit activity |  |  |  | Yes |
+| Read financial rule history | Yes | Yes | Yes | Yes |
+| Draft and publish financial rules | Yes |  |  |  |
+| Calculate marketplace settlements |  | Yes |  |  |
+| Read marketplace records, historical balances, replay and evaluate read-only scenarios |  | Yes | Yes | Yes |
+| Post a reviewed marketplace bank or refund decision |  |  | Yes |  |
 
 Roles have one value per organization and are looked up on every scoped request. HTTP routes cannot assign or remove the bootstrap administrator. Routes return 401 for unauthenticated access, 403 for a known organization with insufficient permissions, and 404 for missing membership or a missing resource within the authorized scope. Source record and audit queries include the organization predicate. Organization selection changes the client view and sends the chosen organization in the route. PostgreSQL grants and composite foreign keys protect database relationships. Tenant read isolation is enforced by the application.
 

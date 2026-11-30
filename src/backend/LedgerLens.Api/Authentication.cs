@@ -2,6 +2,7 @@ using System.Net;
 using System.Threading.RateLimiting;
 using LedgerLens.Infrastructure;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -12,8 +13,6 @@ internal static class Authentication
     public static void AddLedgerLensAuthentication(this WebApplicationBuilder builder)
     {
         var services = builder.Services;
-        var securePolicy = AllowsLocalHttp(builder.Environment, builder.Configuration) ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
-
         services.AddIdentityCore<ApplicationUser>(options =>
         {
             options.User.RequireUniqueEmail = true;
@@ -27,9 +26,7 @@ internal static class Authentication
         services.AddAuthentication(IdentityConstants.ApplicationScheme)
             .AddCookie(IdentityConstants.ApplicationScheme, options =>
             {
-                options.Cookie.Name = "LedgerLens.Session";
                 options.Cookie.HttpOnly = true;
-                options.Cookie.SecurePolicy = securePolicy;
                 options.Cookie.SameSite = SameSiteMode.Lax;
                 options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
                 options.SlidingExpiration = false;
@@ -50,16 +47,20 @@ internal static class Authentication
                         context.RejectPrincipal();
                 };
             });
+        services.AddOptions<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme)
+            .Configure<IWebHostEnvironment, IConfiguration>((options, environment, configuration) =>
+                ConfigureCookie(options.Cookie, "LedgerLens.Session", AllowsLocalHttp(environment, configuration)));
 
         services.AddAuthorization();
         services.AddAntiforgery(options =>
         {
             options.HeaderName = "X-CSRF-TOKEN";
-            options.Cookie.Name = "LedgerLens.Antiforgery";
             options.Cookie.HttpOnly = true;
             options.Cookie.SameSite = SameSiteMode.Strict;
-            options.Cookie.SecurePolicy = securePolicy;
         });
+        services.AddOptions<AntiforgeryOptions>()
+            .Configure<IWebHostEnvironment, IConfiguration>((options, environment, configuration) =>
+                ConfigureCookie(options.Cookie, "LedgerLens.Antiforgery", AllowsLocalHttp(environment, configuration)));
 
         services.AddRateLimiter(options =>
         {
@@ -90,6 +91,13 @@ internal static class Authentication
 
     public static bool AllowsLocalHttp(IWebHostEnvironment environment, IConfiguration configuration) =>
         environment.IsDevelopment() || configuration.GetValue<bool>("LedgerLens:AllowInsecureLoopbackCookies");
+
+    private static void ConfigureCookie(CookieBuilder cookie, string name, bool allowsLocalHttp)
+    {
+        cookie.Name = allowsLocalHttp ? name : "__Host-" + name;
+        cookie.Path = "/";
+        cookie.SecurePolicy = allowsLocalHttp ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+    }
 
     public static bool IsLoopbackHost(string host) =>
         host.Equals("localhost", StringComparison.OrdinalIgnoreCase)

@@ -17,6 +17,6 @@ WORKDIR /app
 COPY --from=api-build /publish/ ./
 COPY --from=web-build /src/web/dist/ ./wwwroot/
 USER $APP_UID
-RUN mkdir -p /home/app/.aspnet/DataProtection-Keys
+RUN install -d -m 0700 /home/app/.aspnet/DataProtection-Keys
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "LedgerLens.Api.dll"]

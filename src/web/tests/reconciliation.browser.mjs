@@ -17,7 +17,7 @@ try {
     await page.getByLabel("Email").fill(account.email)
     await page.getByLabel("Password").fill(account.password)
     await page.getByRole("button", { name: "Sign in", exact: true }).click()
-    await page.getByLabel("Organization").selectOption(settings.organization)
+    await page.getByRole("combobox", { name: "Organization", exact: true }).selectOption(settings.organization)
   }
 
   async function importFile(file, count) {

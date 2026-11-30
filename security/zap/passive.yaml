@@ -1,0 +1,35 @@
+env:
+  contexts:
+    - name: ledgerlens-disposable
+      urls: ["http://127.0.0.1:__PORT__"]
+      includePaths: ['http://127\.0\.0\.1:__PORT__/.*']
+  parameters:
+    failOnError: true
+    failOnWarning: true
+    progressToStdout: true
+jobs:
+  - type: passiveScan-config
+    parameters:
+      scanOnlyInScope: true
+      enableTags: false
+  - type: import
+    parameters:
+      type: har
+      fileName: /tmp/ledgerlens/capture.har
+      sendRequests: false
+      maxMessages: __MAX_MESSAGES__
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 2
+  - type: export
+    parameters:
+      context: ledgerlens-disposable
+      source: all
+      type: har
+      fileName: /tmp/ledgerlens/imported.har
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: /tmp/ledgerlens
+      reportFile: zap-report.json
+      displayReport: false

@@ -52,7 +52,7 @@ public sealed class HealthEndpointTests
     public async Task ProductionKeepsOpenApiDocumentPrivate()
     {
         await using var app = CreateApplication();
-        using var client = app.CreateClient();
+        using var client = app.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
 
         using var response = await client.GetAsync("/openapi/v1.json", TestContext.Current.CancellationToken);
 

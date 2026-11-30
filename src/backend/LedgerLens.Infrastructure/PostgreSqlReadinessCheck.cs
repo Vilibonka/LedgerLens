@@ -4,8 +4,15 @@ using Npgsql;
 
 namespace LedgerLens.Infrastructure;
 
-internal sealed class PostgreSqlReadinessCheck(LedgerLensDbContext database) : IHealthCheck
+internal sealed class PostgreSqlReadinessCheck : IHealthCheck
 {
+    private readonly LedgerLensDbContext database;
+
+    public PostgreSqlReadinessCheck(LedgerLensDbContext database)
+    {
+        this.database = database;
+    }
+
     public async Task<HealthCheckResult> CheckHealthAsync(
         HealthCheckContext context,
         CancellationToken cancellationToken = default)

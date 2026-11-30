@@ -17,7 +17,7 @@ docker compose config --quiet
 docker compose up --build --wait
 ```
 
-Compose initializes three separate PostgreSQL identities on the first start. The one-shot `migrate` service applies the checked-in EF Core migrations before the application starts. M2 uses a new database volume, preserving the M1 volume. To apply migrations on demand after building the image, use `docker compose run --rm migrate`. The migrator must own the database objects, and the runtime login must be named `ledgerlens_runtime`.
+Compose builds the application and the patched PostgreSQL 18 Bookworm image. PostgreSQL initializes three separate identities on the first start. The one-shot `migrate` service applies the checked-in EF Core migrations before the application starts. M2 uses a new database volume, preserving the M1 volume. To apply migrations on demand after building the images, use `docker compose run --rm migrate`. The migrator must own the database objects, and the runtime login must be named `ledgerlens_runtime`.
 
 ### Bootstrap and sign in
 
@@ -79,7 +79,7 @@ Use [.NET SDK 10.0.404](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
 Start the database and the API from the repository root.
 
 ```sh
-docker compose up -d --wait db
+docker compose up -d --build --wait db
 docker compose build app
 docker compose run --rm migrate
 set -a
@@ -175,6 +175,8 @@ python3 tests/smoke/investigation.py --advanced
 ```
 
 The [M8 benchmark report](docs/BENCHMARKS.md) includes commands for the seeded engine comparisons and separate PostgreSQL and HTTP measurements.
+
+The [M9 security assessment](docs/SECURITY_ASSESSMENT.md) records the focused security results and reproduction commands. See the [security policy](SECURITY.md#deployment-settings) for HTTPS and Data Protection configuration.
 
 Run the smoke check and PostgreSQL tests against a disposable local Compose instance. Integration tests create synthetic rows that persist until the test database is retired. The populated-M4 upgrade test creates and drops its own temporary database using the local Compose owner connection. The smoke check queries PostgreSQL, verifies the served frontend, briefly stops the database to test the health contract, and restarts it. CI also uses [Gitleaks](https://github.com/gitleaks/gitleaks) to scan Git history and the checked-out files. To scan an uncommitted local worktree, copy only the files intended for Git into a temporary directory.
 
