@@ -2,6 +2,14 @@
 .github
 .env
 .env.*
+**/*.pfx
+**/*.key
+**/*.pem
+**/*.p12
+**/*.dump
+**/*.backup
+**/DataProtection-Keys
+**/__pycache__
 **/bin
 **/obj
 **/node_modules

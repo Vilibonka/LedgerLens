@@ -56,8 +56,8 @@ public sealed class InvestigationIntegrationTests
 
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<LedgerLensDbContext>();
-        Assert.Equal(["4000", "6000"], detail.GetProperty("current").GetProperty("invoices").EnumerateArray()
-            .Select(value => value.GetProperty("outstandingMinor").GetString()).Order().ToArray());
+        Assert.Equal<string?>(["4000", "6000"], detail.GetProperty("current").GetProperty("invoices").EnumerateArray()
+            .Select(value => value.GetProperty("outstandingMinor").GetString()).Order());
         Assert.Equal("10000", detail.GetProperty("current").GetProperty("payments")[0].GetProperty("availableMinor").GetString());
         Assert.Equal(0, await FinancialRevision.ReadAsync(db, fixture.OrganizationId, Ct));
         Assert.Empty(await db.ReconciliationAllocations.Where(value => value.OrganizationId == fixture.OrganizationId).ToArrayAsync(Ct));

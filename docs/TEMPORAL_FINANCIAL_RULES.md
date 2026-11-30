@@ -73,7 +73,7 @@ The organization is required on each query and each relationship. Unsafe routes 
 
 ## Reproducible local demonstration
 
-Start a disposable local Compose instance with the installation steps in [README](../README.md). Run the demo with the following commands.
+The [portfolio demo](DEMO.md) includes this journey and captures of the [historical calculation](screenshots/historical-calculation.png), [rule versions](screenshots/financial-rules.png) and [counterfactual result](screenshots/counterfactual.png). To run just the marketplace journey, start a disposable local Compose instance and run the following commands.
 
 ```sh
 npm --prefix src/web ci

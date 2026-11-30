@@ -37,8 +37,17 @@ export async function reviewScreenshot(page, name, options = {}) {
   const directory = process.env.LEDGERLENS_REVIEW_DIRECTORY
   if (!directory) return
   await mkdir(directory, { recursive: true })
-  await page.screenshot({
-    path: join(directory, name + ".png"), fullPage: true, animations: "disabled",
-    style: ".user-email { display: none; }", ...options,
+  const emails = page.locator(".user-email")
+  await emails.evaluateAll((nodes) => {
+    for (const node of nodes) node.style.setProperty("display", "none", "important")
+    if (nodes.some((node) => getComputedStyle(node).display !== "none")) throw new Error("Could not hide screenshot identities.")
   })
+  try {
+    const { region, ...pageOptions } = options
+    const screenshot = { path: join(directory, name + ".png"), animations: "disabled" }
+    if (region) await region.screenshot(screenshot)
+    else await page.screenshot({ ...screenshot, fullPage: true, ...pageOptions })
+  } finally {
+    await emails.evaluateAll((nodes) => nodes.forEach((node) => node.style.removeProperty("display")))
+  }
 }

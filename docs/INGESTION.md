@@ -44,7 +44,7 @@ Generate deterministic demo files with Python from the repository root.
 python3 tools/generate_import_fixtures.py --seed 42 --output /tmp/ledgerlens-fixtures
 ```
 
-Register source `demo-bank` and bank account key `synthetic-try` as an Administrator. Use a Finance Analyst session for upload and confirmation. See the [README](../README.md#try-financial-ingestion) for provisioning and verification. The [independent expected results](../tests/fixtures/imports/expected.json) define the fixture import outcomes. Run `python3 tests/smoke/imports.py` against disposable local Compose to verify them through the actual application. Add `--browser` after installing the local Playwright Chromium shell.
+Register source `demo-bank` and bank account key `synthetic-try` as an Administrator. Use a Finance Analyst session for upload and confirmation. See the [README](DEVELOPMENT.md#try-financial-ingestion) for provisioning and verification. The [independent expected results](../tests/fixtures/imports/expected.json) define the fixture import outcomes. Run `python3 tests/smoke/imports.py` against disposable local Compose to verify them through the actual application. Add `--browser` after installing the local Playwright Chromium shell.
 
 ## Synthetic marketplace CSV v1
 

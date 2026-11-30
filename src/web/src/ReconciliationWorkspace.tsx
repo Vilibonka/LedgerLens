@@ -1,7 +1,7 @@
-import { formatTimestamp } from "./financialDate"
+import { formatDate, formatTimestamp } from "./financialDate"
 import { useEffect, useState, type FormEvent } from "react"
 import { Button } from "@/components/ui/button"
-import { PageHeader } from "./WorkspaceUi"
+import { CopyIdentifier, PageHeader, StatusBadge } from "./WorkspaceUi"
 import { formatTry } from "./financialMoney"
 import { ApiError, api } from "./sessionApi"
 
@@ -64,6 +64,14 @@ const reasons: Record<string, string> = {
   PreviousAllocation: "Remaining funds from a previously allocated payment require review",
   ImportConflict: "A rejected source upload conflicts with the accepted record",
 }
+
+const paymentStatus = {
+  Matched: ["Fully matched", "positive"],
+  Partial: ["Partially matched", "attention"],
+  Unmatched: ["Unmatched", "neutral"],
+  Unresolved: ["Unresolved", "attention"],
+  Excluded: ["Excluded", "neutral"],
+} as const
 
 const rowsPerPage = 25
 const accountPage = 100
@@ -239,8 +247,8 @@ export default function ReconciliationWorkspace({ organizationId, canStart, init
             <tbody>{runs.slice(0, rowsPerPage).map((run) => (
               <tr key={run.id}>
                 <th scope="row">{formatTimestamp(run.completedAt)}</th>
-                <td>{accounts?.find((value) => value.id === run.bankAccountId)?.displayName ?? run.bankAccountId}</td>
-                <td>{run.cutoff}</td><td>{run.status}</td><td>{run.allocations}</td><td>{run.unresolved}</td>
+                <td>{accounts?.find((value) => value.id === run.bankAccountId)?.displayName ?? <CopyIdentifier value={run.bankAccountId} />}</td>
+                <td>{formatDate(run.cutoff)}</td><td><StatusBadge tone={run.status === "Completed" ? "positive" : "neutral"}>{run.status}</StatusBadge></td><td>{run.allocations}</td><td>{run.unresolved}</td>
                 <td><Button onClick={() => inspect(run.id)}>Inspect run</Button></td>
               </tr>
             ))}</tbody>
@@ -254,16 +262,26 @@ export default function ReconciliationWorkspace({ organizationId, canStart, init
       {selected && !details && !error && <p className="intro" role="status">Loading run details…</p>}
       {details && <section className="status-panel" aria-labelledby="run-details">
         <div className="panel-heading">
-          <div><h2 id="run-details">Run details</h2><p className="field-note">{details.run.algorithmVersion} · revision {details.run.financialRevision} · cutoff {details.run.cutoff}</p></div>
+          <div><h2 id="run-details">Run details</h2><p className="field-note">{details.run.algorithmVersion} · revision {details.run.financialRevision} · cutoff {formatDate(details.run.cutoff)}</p></div>
           <Button onClick={() => void reproduce()} disabled={busy}>Verify saved result</Button>
         </div>
         <p className="preview-note">The cutoff filters source dates. Starting balances reflect allocations at capture time.</p>
+        <p className="preview-note">Run ID <CopyIdentifier value={details.run.id} /></p>
         <p className="preview-note digest">SHA-256 {details.run.resultFingerprint}</p>
         {replay && <p className="preview-note" role="status">{replay}</p>}
         <div className="table-pager" aria-label="Result view">
           <Button aria-pressed={view === "payments"} onClick={() => { setView("payments"); setResultPage(0) }}>Payments</Button>
           <Button aria-pressed={view === "invoices"} onClick={() => { setView("invoices"); setResultPage(0) }}>Invoice balances</Button>
         </div>
+        {view === "payments" && <details className="recon-evidence payment-status-guide">
+          <summary>What the payment statuses mean</summary>
+          <ul>
+            <li><strong>Fully matched</strong> · The payment closed the invoice balance.</li>
+            <li><strong>Partially matched</strong> · The payment was applied and the invoice still has a balance.</li>
+            <li><strong>Unmatched</strong> · The payment has no usable exact reference.</li>
+            <li><strong>Unresolved</strong> · Evidence or remaining capacity requires review before allocation.</li>
+          </ul>
+        </details>}
         {canStart && details.run.allocations > 0 &&
           <OpenAllocationReview key={details.run.id} endpoint={`${endpoint}/${details.run.id}/automatic-allocations`} open={openInvestigation} />}
         {quantity === 0 && <p className="preview-note">No records in this snapshot.</p>}
@@ -276,9 +294,9 @@ export default function ReconciliationWorkspace({ organizationId, canStart, init
                   const invoice = decision.invoiceId ? invoiceById.get(decision.invoiceId) : undefined
                   return (
                     <tr key={decision.transactionId}>
-                      <th scope="row">{payment?.externalKey}<small>{payment?.bookingDate}</small></th>
+                      <th scope="row">{payment?.externalKey}<small>{payment && formatDate(payment.bookingDate)}</small></th>
                       <td>{invoice?.reference ?? "—"}</td>
-                      <td>{decision.status}<small>{reasons[decision.reason] ?? decision.reason}</small></td>
+                      <td><StatusBadge tone={paymentStatus[decision.status][1]}>{paymentStatus[decision.status][0]}</StatusBadge><small>{reasons[decision.reason] ?? decision.reason}</small></td>
                       <td className="money">{formatTry(decision.allocatedMinor)}</td>
                       <td className="money">{formatTry(decision.availableAfter)}</td>
                       <td><details className="recon-evidence"><summary>Evidence</summary>
@@ -292,7 +310,7 @@ export default function ReconciliationWorkspace({ organizationId, canStart, init
                         {decision.candidateCount > 0 && <p>{decision.candidateCount} date-eligible candidate{decision.candidateCount === 1 ? "" : "s"}</p>}
                         <ul>{decision.candidateIds.map((id) => {
                           const candidate = invoiceById.get(id)
-                          return candidate && <li key={id}>{candidate.reference} · {candidate.issuerKey} · {candidate.buyerKey ?? "—"} · {candidate.issueDate} · <a href={original(candidate.importBatchId)}>Original invoice</a></li>
+                          return candidate && <li key={id}>{candidate.reference} · {candidate.issuerKey} · {candidate.buyerKey ?? "—"} · {formatDate(candidate.issueDate)} · <a href={original(candidate.importBatchId)}>Original invoice</a></li>
                         })}</ul>
                         {decision.candidateCount > decision.candidateIds.length && <p>Showing the first {decision.candidateIds.length} candidates.</p>}
                       </details></td>

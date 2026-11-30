@@ -348,6 +348,12 @@ h1 {
 .recon-evidence summary { cursor: pointer; color: var(--teal); font-weight: 600; }
 .recon-evidence p, .recon-evidence ul { margin-top: 0.45rem; overflow-wrap: anywhere; }
 .recon-evidence ul { padding-inline-start: 1.1rem; list-style: disc; }
+.recon-evidence.payment-status-guide { padding: .35rem 1rem .55rem; max-width: none; }
+.proposal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: .75rem; align-items: start; }
+.proposal-grid .recon-evidence {
+  min-width: 0; max-width: none; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--page); padding: .65rem .75rem;
+}
 .reconciliation .digest { max-width: none; }
 
 .investigations > .panel, .investigation-detail > .panel { margin-top: 1rem; }
@@ -522,6 +528,7 @@ h1 {
   text-align: start;
   font-size: .82rem;
 }
+.nav-icon { display: inline-block; width: 1.1rem; margin-inline-end: .3rem; text-align: center; }
 .nav-group button:hover { background: #253951; }
 .nav-group button[aria-current="page"] { background: #1e4350; color: #dcfff7; font-weight: 650; }
 .nav-group button[aria-current="page"]::before {
@@ -615,6 +622,12 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 }
 .status-badge[data-tone="positive"] { background: var(--accent-surface); color: var(--status-good); }
 .status-badge[data-tone="attention"] { background: var(--attention-surface); color: var(--status-attention); }
+.signed-amount[data-sign="positive"] { color: var(--status-good); font-weight: 650; }
+.signed-amount[data-sign="negative"] { color: var(--status-attention); font-weight: 650; }
+.copy-identifier { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: .25rem; }
+.copy-identifier code { white-space: nowrap; }
+.copy-identifier input { width: min(25rem, 100%); }
+.copy-identifier [role="status"] { color: var(--status-good); }
 
 .report-controls { display: grid; gap: .7rem; padding: .85rem 1rem; }
 .report-type { display: grid; gap: .25rem; justify-items: start; font-size: .82rem; font-weight: 620; }
@@ -642,7 +655,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .metric { padding: .7rem .8rem; border-top: 2px solid var(--line); }
 .metric[data-featured="true"] { border-top-color: var(--teal); }
 .metric dd { margin: .25rem 0 .1rem; }
-.metric-value { display: block; font-size: clamp(1.04rem, 1.65vw, 1.55rem); }
+.metric-value { display: block; font-size: clamp(1.12rem, 2.05vw, 1.85rem); line-height: 1.2; }
 .metric dd small { margin-top: .1rem; font-weight: 400; letter-spacing: normal; }
 .metric dd .text-action { margin-top: .25rem; letter-spacing: normal; }
 .dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: .75rem; }
@@ -660,10 +673,11 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .credit-month, .age-list li { display: grid; grid-template-columns: 5.5rem minmax(0,1fr); gap: .45rem; align-items: center; }
 .age-list li { grid-template-columns: 5rem minmax(0, 1fr) 2.5rem; }
 .age-list strong { text-align: right; font-variant-numeric: tabular-nums; }
-.credit-bars { display: grid; gap: .18rem; }
+.credit-bars { display: grid; gap: .2rem; }
+.credit-series { display: grid; grid-template-columns: minmax(0, 1fr) minmax(5.5rem, max-content); gap: .4rem; align-items: center; }
+.credit-series > span { text-align: end; font-size: .72rem; font-variant-numeric: tabular-nums; }
 .bar-track { min-height: .36rem; background: var(--page); border-radius: 2px; overflow: hidden; }
 .bar { display: block; height: .42rem; border-radius: 2px; background: var(--chart-received); }
-.chart-scale { display: flex; justify-content: space-between; gap: .5rem; margin-left: 5.95rem; color: var(--muted); font-size: .71rem; font-variant-numeric: tabular-nums; }
 .chart-data, .dashboard-link { margin-top: .55rem; }
 .chart-data summary { cursor: pointer; color: var(--teal); font-size: .79rem; font-weight: 630; }
 .chart-data table { margin-top: .4rem; }
@@ -681,6 +695,10 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .app-shell { grid-template-columns: 12rem minmax(0, 1fr); }
   .shell-identity { padding-inline: .55rem; }
+  .shell-content .workspace { padding-inline: 1rem; padding-bottom: 1.35rem; }
+  .dashboard-section + .dashboard-section { margin-top: 1rem; }
+  .dashboard-grid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+  .credit-month { grid-template-columns: 4.3rem minmax(0, 1fr); }
 }
 
 @media (max-width: 740px) {
@@ -695,6 +713,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   .sidebar nav { position: static; max-height: min(42dvh, 23rem); }
   .nav-group button { min-height: 2.3rem; }
   .dashboard-grid { grid-template-columns: 1fr; }
+  .credit-series { grid-template-columns: minmax(0, 1fr) minmax(4.7rem, max-content); }
 }
 
 @media (max-width: 350px) {

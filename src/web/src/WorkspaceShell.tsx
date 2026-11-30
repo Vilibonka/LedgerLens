@@ -7,6 +7,8 @@ export type View = "dashboard" | "members" | "audit" | "imports" | "invoices" | 
 type Theme = "system" | "light" | "dark"
 type NavItem = { key: View; name: string }
 
+const navIcons: Partial<Record<View, string>> = { dashboard: "▥", reconciliation: "⇄", reports: "≡" }
+
 const themeKey = "ledgerlens-theme"
 
 export function Brand() {
@@ -99,7 +101,7 @@ export default function WorkspaceShell({ user, memberships, selected, view, onOr
               navigate(item.key)
               setMobileOpen(false)
               focusContent()
-            }}>{item.name}</button>
+            }}>{navIcons[item.key] && <span className="nav-icon" aria-hidden="true">{navIcons[item.key]}</span>}{item.name}</button>
           </li>)}</ul>
         </div>)}
       </nav>

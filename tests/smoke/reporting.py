@@ -1,5 +1,7 @@
 """Prepare synthetic M7 balances and exercise the Compose web workspace in Chromium."""
 
+import argparse
+from getpass import getpass
 import json
 from pathlib import Path
 import subprocess
@@ -30,6 +32,14 @@ def upload(api, root, data, format, media, **parameters):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--inspect", action="store_true", help="Prompt for an additional portfolio Auditor password.")
+    options = parser.parse_args()
+    if options.inspect and not sys.stdin.isatty():
+        parser.error("--inspect requires an interactive terminal.")
+    password = getpass("Choose an Atlas Finance Auditor password: ") if options.inspect else None
+    if options.inspect and len(password) < 12:
+        parser.error("Use at least 12 characters and satisfy the Identity password policy.")
     port = compose("port", "app", "8080", check=True).stdout.strip()
     assert port.startswith("127.0.0.1:"), "Use loopback Compose with a disposable database."
     origin = "http://" + port
@@ -62,6 +72,12 @@ def main():
             xml = xml.replace("2026-11-29", "2026-12-15")
         else:
             xml = "\n".join(line for line in xml.splitlines() if "<cac:PaymentMeans>" not in line)
+        if index in (2, 3, 5, 8):
+            xml = xml.replace("2026-11-01", "2026-08-20")
+        if index in (5, 8):
+            due_date = "2026-09-18" if index == 5 else "2026-10-16"
+            xml = xml.replace("</cac:AccountingCustomerParty>", "</cac:AccountingCustomerParty>\n"
+                              f"<cac:PaymentMeans><cbc:PaymentDueDate>{due_date}</cbc:PaymentDueDate></cac:PaymentMeans>")
         upload(api, primary, xml.encode(), "ubl-tr-xml", "application/xml")
 
     bank = bank_csv([
@@ -72,6 +88,10 @@ def main():
             ("atlas-partial", "2026-11-08", "500,00", references[1]),
             (golden["filteredReference"], golden["filteredBookingDate"], "200,00", golden["filteredScope"]),
             ("atlas-prior-period", "2026-10-26", "30,00", ""),
+            ("atlas-september-receipt", "2026-09-24", "100,00", references[2]),
+            ("atlas-september-open", "2026-09-28", "150,00", ""),
+            ("atlas-october-receipt", "2026-10-19", "100,00", references[3]),
+            ("atlas-october-open", "2026-10-22", "300,00", ""),
             ("atlas-refund-debit", "2026-11-12", "-150,00", ""),
         ]
     ])
@@ -96,6 +116,10 @@ def main():
                 "other": secondary_ids["Organization ID"], "account": account["id"],
                 "finance": finance, "auditor": auditor, "golden": golden}
     subprocess.run(["node", "src/web/tests/reporting.browser.mjs"], input=json.dumps(settings), text=True, check=True)
+    if options.inspect:
+        inspect, inspect_ids = provision(False, password=password)
+        grant(owner, primary, inspect_ids, "Auditor")
+        print(f"Atlas Finance Auditor: {inspect['email']} at {origin}. Enroll your authenticator on first sign-in.")
 
 
 if __name__ == "__main__":

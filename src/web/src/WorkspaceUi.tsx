@@ -1,5 +1,6 @@
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
+import { formatTry } from "./financialMoney"
 
 export function PageHeader({ title, children, actions }: { title: string; children?: ReactNode; actions?: ReactNode }) {
   return <header className="page-heading">
@@ -10,6 +11,36 @@ export function PageHeader({ title, children, actions }: { title: string; childr
 
 export function StatusBadge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "positive" | "attention" }) {
   return <span className="status-badge" data-tone={tone}>{children}</span>
+}
+
+export function CopyIdentifier({ value }: { value: string }) {
+  const [result, setResult] = useState<{ value: string; copied: boolean }>()
+  if (!/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(value)) return <code>{value}</code>
+  const feedback = result?.value === value ? result : undefined
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value)
+      setResult({ value, copied: true })
+    } catch {
+      setResult({ value, copied: false })
+    }
+  }
+
+  return <span className="copy-identifier">
+    <code title={value}>{value.slice(0, 8)}…{value.slice(-4)}</code>{" "}
+    <button className="text-action" type="button" aria-label={`Copy ID ${value}`} onClick={() => void copy()}>Copy</button>
+    {feedback?.copied && <small role="status">Copied</small>}
+    {feedback && !feedback.copied && <input aria-label="Full identifier" readOnly value={value} onFocus={(event) => event.currentTarget.select()} />}
+  </span>
+}
+
+export function SignedAmount({ minor, fallback = "Unavailable" }: { minor: string | null; fallback?: string }) {
+  if (minor === null) return fallback
+  const sign = BigInt(minor)
+  return <span className="signed-amount" data-sign={sign < 0n ? "negative" : sign > 0n ? "positive" : "zero"}>
+    {sign > 0n && "+"}{formatTry(minor)}
+  </span>
 }
 
 export function TableScroll({ label, children }: { label: string; children: ReactNode }) {

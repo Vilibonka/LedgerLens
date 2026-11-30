@@ -1,204 +1,92 @@
 # LedgerLens
 
-LedgerLens is an open-source financial reconciliation and discrepancy investigation project for synthetic TRY data. The invoice-to-bank MVP supports source imports, deterministic reconciliation, evidence-based investigations, reviewed allocations and reversals, and auditor inspection. Marketplace settlements support historical rule versions and replay. Dashboard and Reports add current balance metrics, aging, source comparisons and audited CSV export. See the [current verification record](docs/PROGRESS.md) and the [approved plan](docs/PLAN.md).
+LedgerLens is a multi-tenant financial reconciliation and discrepancy investigation workspace for synthetic TRY data. It connects invoices, bank transactions and marketplace statements, explains how balances changed and lets a reviewer reproduce a decision from retained evidence.
 
-## Run locally
+**Stack** · ASP.NET Core 10, C#, PostgreSQL 18, EF Core, React, TypeScript and Docker Compose
 
-Install [Docker Engine and the Compose plugin](https://docs.docker.com/engine/install/ubuntu/), or use the official [rootless Docker instructions](https://docs.docker.com/engine/security/rootless/) if your host supports them. Confirm the engine and plugin with `docker version` and `docker compose version`. Compose supplies PostgreSQL 18.
+![Financial overview populated with synthetic bank credits, reconciled amounts and discrepancy aging](docs/screenshots/dashboard.png)
 
-```sh
-cp .env.example .env
+## Why LedgerLens
+
+A bank reference can be incomplete or ambiguous. A single credit can pay several invoices. A marketplace settlement can be correct under an older commission schedule and wrong under today's schedule. LedgerLens keeps the original records, observed evidence, rule versions and decision history together so finance teams can investigate each difference.
+
+- **Evidence before allocation.** A deterministic exact-reference pass can apply supported full and partial payments. Bounded subset-sum surfaces alternative groupings for independent review. The Reviewer records a reason before posting or reversing an allocation.
+- **Historical financial rules.** Effective dates and publication times determine which commission, fee and rounding rules applied. Saved calculation inputs and versioned results support SHA-256 replay verification.
+- **Counterfactuals.** Evaluate a hypothetical rate, rule or refund against a captured settlement. Scenarios return comparison results and leave the saved calculation and ledger balances intact.
+- **Traceable reporting.** Dashboards and seven filterable reports link to source files and investigations. Reviewer and Auditor CSV exports are bounded, audited and protect untrusted text from formula interpretation.
+
+[Grouped matching](docs/screenshots/grouped-matching.png) · [Counterfactual analysis](docs/screenshots/counterfactual.png) · [All screenshots](docs/DEMO.md#application-screenshots)
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Web["React / TypeScript workspace"] -->|"Same-origin HTTP API"| Api["ASP.NET Core modular monolith"]
+    Api --> Domain["Reconciliation and settlement engines"]
+    Api -->|"EF Core / restricted runtime role"| Postgres[("PostgreSQL 18 · Alpine")]
+    Migrator["One-shot EF migrator"] -->|"Separate schema-owner role"| Postgres
 ```
 
-Generate a separate hexadecimal value with `openssl rand -hex 24` for each of `POSTGRES_PASSWORD`, `LEDGERLENS_MIGRATOR_PASSWORD`, and `LEDGERLENS_RUNTIME_PASSWORD`. Enter the values in `.env` and keep that file private.
+The application serves the React 19 and Vite 8 build from ASP.NET Core 10. EF Core and Npgsql persist normalized inputs, bounded snapshots, allocation ledgers, rule versions and audit events. Docker Compose starts the database, applies migrations and waits for readiness. xUnit and Playwright exercise the API, PostgreSQL and browser.
+
+TRY amounts use integer kuruş throughout the ledger. Marketplace components use decimal rates and explicit rounding to minor units. Transaction-scoped locks, live capacity checks and composite foreign keys constrain writes. Membership is checked at the API boundary. Administrator, Finance Analyst, Reviewer and Auditor roles separate duties. Password sign-in requires TOTP enrollment or verification before access to organization data. Reused TOTP steps and redeemed recovery codes are rejected. Recovery codes are individually salted and hashed. [Architecture and permissions](docs/ARCHITECTURE.md) · [Security policy](SECURITY.md)
+
+## Benchmarks
+
+M8 compared the exact-reference and single-invoice baseline with the same baseline plus bounded group suggestions. Totals cover separate 1,000-record engine batches, including **100 batches for the 100,000-record case**.
+
+| Source records | Engine batches | Median baseline → advanced | Allocated MiB baseline → advanced | Search-limited credits baseline → advanced |
+|---:|---:|---:|---:|---:|
+| 1,000 | 1 | 12.06 → 14.15 ms | 1.24 → 1.84 | 0 → 21 |
+| 10,000 | 10 | 122.66 → 140.27 ms | 12.37 → 18.44 | 0 → 210 |
+| 100,000 | 100 | 1,311.65 → 1,832.77 ms | 123.71 → 184.40 | 0 → 2,100 |
+
+Candidate recall rose from **66.67% to 100%** and F1 from **70.59% to 73.47%**. Candidate precision fell from **75.00% to 58.06%**, increasing the number of proposals that require reviewer judgment. Recall measures whether the expected group appeared among review proposals on labelled synthetic cases. The automatic pass and unresolved rate were unchanged. The seeded evaluation observed zero incorrect automatic allocations and zero financial invariant violations.
+
+The separate M8 application measurements recorded a **22.37 ms** median PostgreSQL and EF snapshot read and a **342.79 ms** median HTTP reconciliation workflow, which included reads, matching, writes and audit. [Benchmark methodology, limits and samples](docs/BENCHMARKS.md)
+
+## Quick start
+
+Use a local Docker Engine with Compose v2 or later and OpenSSL. The supported portfolio profile uses PostgreSQL 18 Alpine and builds the web and API images. Create `.env` from the template once per installation, then put a separate `openssl rand -hex 24` value in each of its three password fields.
 
 ```sh
+umask 077
+cp -n .env.example .env
 docker compose config --quiet
 docker compose up --build --wait
-```
-
-Fresh installations use the patched PostgreSQL 18 Alpine image, the `ledgerlens-alpine` Compose project and its own database volume. Existing Bookworm installations can use `docker compose -f compose.yaml -f compose.bookworm.yaml` with their original project name, environment and volume. See the [logical migration and rollback procedure](docs/POSTGRESQL_MIGRATION.md) before moving any data.
-
-PostgreSQL initializes three separate identities on the first start. The one-shot `migrate` service applies the checked-in EF Core migrations before the application starts. To apply migrations on demand after building the images, use `docker compose run --rm migrate`. The migrator must own the database objects, and the runtime login must be named `ledgerlens_runtime`.
-
-### Bootstrap and sign in
-
-Create an organization and its initial administrator with a synthetic email address. The command prompts for a password without echoing it. Choose at least 12 characters and satisfy the Identity password policy.
-
-```sh
 docker compose exec app dotnet LedgerLens.Api.dll bootstrap-admin example "Example organization" admin@example.test
-docker compose exec app dotnet LedgerLens.Api.dll create-user reviewer@example.test
 ```
 
-Copy the IDs printed by the commands. Open [the local workspace](http://127.0.0.1:8080). Enter the administrator password, enroll an authenticator on first sign-in and save the recovery codes privately. After verification, select **Members**. To assign the reviewer, send the following from the browser console while signed in as this organization's administrator. Replace the two identifiers with the printed values. Each reviewer, analyst and auditor enrolls their own authenticator at first sign-in. [Authenticator and recovery](SECURITY.md#authenticator-and-recovery)
+Bootstrap prompts for a password. Open the workspace at [127.0.0.1:8080](http://127.0.0.1:8080), sign in and enroll your authenticator. Keep the recovery codes private. Subsequent starts use `docker compose up --wait`. Stop with `docker compose down` to retain data and the application key ring. PostgreSQL binds to loopback port 5433 by default. The packaged loopback profile uses HTTP. The development guide covers direct HTTPS, host SDKs, role setup and troubleshooting. Existing Bookworm installations require the separate profile and a logical restore to move to Alpine. [Local development](docs/DEVELOPMENT.md) · [Bookworm to Alpine and rollback](docs/POSTGRESQL_MIGRATION.md)
 
-```js
-const organizationId = "<organization ID>"
-const userId = "<reviewer user ID>"
-const { token } = await fetch("/api/v1/auth/csrf").then((response) => response.json())
-const result = await fetch(`/api/v1/organizations/${organizationId}/members/${userId}`, {
-  method: "PUT",
-  headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": token },
-  body: JSON.stringify({ role: "Reviewer" }),
-})
-console.log(result.status)
-```
+## Reproducible demonstration
 
-A successful assignment returns 204. Refresh **Members** to see the role. Use `FinanceAnalyst`, `Reviewer`, or `Auditor` as the assigned value. To verify organization selection, add that same user to a second organization using its administrator. Sign out and sign in as the assigned user to verify its navigation. See the [authorization matrix](docs/ARCHITECTURE.md#authorization-matrix).
-
-The default API port is 8080 and PostgreSQL is published on port 5433. Both bind to loopback. Configure alternative ports in `.env` if needed. `docker compose down` stops the stack and retains the database volume.
-
-### Try financial ingestion
-
-Generate the synthetic fixtures as described in [Secure financial data ingestion](docs/INGESTION.md). Follow the same membership assignment shown above with `FinanceAnalyst` for the import user. While signed in as the Administrator, register an account using the organization ID printed by bootstrap.
-
-```js
-const organizationId = "<organization ID>"
-const { token } = await fetch("/api/v1/auth/csrf").then((response) => response.json())
-await fetch(`/api/v1/organizations/${organizationId}/bank-accounts`, {
-  method: "POST",
-  headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": token },
-  body: JSON.stringify({ source: "demo-bank", externalKey: "synthetic-try", displayName: "Synthetic TRY account" }),
-})
-```
-
-Sign in as the Finance Analyst. Open **Data imports**, choose the file format, and upload `invoice-normal.xml` or `bank-main.csv`. Use `demo-bank` as the CSV source. Review the results and confirm the import. Verify the batch under **Import history** and inspect the normalized record under **Invoices** or **Bank transactions**.
-
-### Try deterministic reconciliation
-
-Use a fresh synthetic organization and the same account setup as [financial ingestion](#try-financial-ingestion). Generate the reconciliation inputs and upload the ten XML invoices and the bank CSV as the Finance Analyst.
+Install Node.js 24.22.3, Python 3, OpenSSL, Docker and Compose. The setup command builds a separate local Alpine stack and installs the locked Chromium tooling. Run the demo to follow seven synthetic browser journeys and optionally create an Auditor login for inspection.
 
 ```sh
-python3 tools/generate_import_fixtures.py --suite reconciliation --seed 42 --output /tmp/ledgerlens-m4-fixtures
+bash tools/portfolio-demo.sh setup
+bash tools/portfolio-demo.sh run --inspect
 ```
 
-Open **Reconciliation**, select the synthetic account, and enter **2026-11-30** as the business cutoff. Start the run. Inspect the 600 TRY and 400 TRY payments, the 300 TRY outstanding invoice, and the ambiguous or conflicting evidence. Use **Verify saved result** to recompute the stored snapshot. Start again with the same account and cutoff to see previously allocated payments excluded. The [matching contract](docs/MATCHING_ALGORITHMS.md) documents the policy and API.
-
-### Develop outside the application container
-
-Use [.NET SDK 10.0.404](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) and [Node.js 24.22.3 LTS](https://nodejs.org/en/blog/release/v24.22.3/) with its bundled npm. Install Node.js from the official archive or use the pinned `.nvmrc` version with an existing version manager. Python 3 is required only for the Compose smoke check.
-
-Start the database and the API from the repository root.
-
-```sh
-docker compose up -d --build --wait db
-docker compose build app
-docker compose run --rm migrate
-set -a
-. ./.env
-set +a
-export ConnectionStrings__LedgerLens="Host=127.0.0.1;Port=${LEDGERLENS_DB_PORT:-5433};Database=ledgerlens;Username=ledgerlens_runtime;Password=${LEDGERLENS_RUNTIME_PASSWORD};Timeout=3"
-ASPNETCORE_ENVIRONMENT=Development dotnet run --project src/backend/LedgerLens.Api --no-launch-profile --urls http://127.0.0.1:5080
-```
-
-In a second terminal, run the Vite server and open the URL it prints.
-
-```sh
-npm --prefix src/web ci
-npm --prefix src/web run dev
-```
-
-The API exposes [liveness](http://127.0.0.1:5080/health/live), [readiness](http://127.0.0.1:5080/health/ready), and the [development OpenAPI document](http://127.0.0.1:5080/openapi/v1.json). Readiness performs a PostgreSQL query and returns HTTP 503 when the database cannot be queried.
-
-## Run the investigation MVP
-
-Start a disposable [local Compose stack](#run-locally) and install Node.js 24.22.3. The verified Chromium script provisions fresh Analyst, Reviewer and Auditor identities with deterministic synthetic invoice and bank data. It performs uploads through the app, checks full and partial automatic postings and alternative exact-reference candidates, applies a one-to-many split and two installments, reverses part of an automatic allocation, retries a decision, and verifies auditor provenance and read-only access.
-
-```sh
-npm --prefix src/web ci
-(cd src/web && npx --no-install playwright install chromium --only-shell)
-python3 tests/smoke/investigation.py
-```
-
-To prepare the same files for manual use, run `python3 tools/generate_import_fixtures.py --suite investigation --seed 42 --output /tmp/ledgerlens-investigation`. Register `demo-bank` with account key `synthetic-try`. Use a Finance Analyst account for the imports and choose cutoff `2026-11-30` for the run. Under **Matching review**, open the ambiguous payment and compare the two issuers. As Reviewer, allocate 60.00 TRY and 40.00 TRY to the two issuers. Under **Discrepancies**, use the 70.00 TRY missing-payment case to allocate the 30.00 TRY and 40.00 TRY installments. Sign in as Auditor to read original sources and decision history. Expected values are independently defined in the [golden fixture](tests/fixtures/investigation/expected.json). The workflow and permissions are documented in [investigations](docs/INVESTIGATIONS.md).
-
-## Marketplace demonstration
-
-Run `python3 tests/smoke/marketplace.py` against a disposable local Compose stack after installing the Chromium browser as shown below. See [marketplace rules and demo](docs/TEMPORAL_FINANCIAL_RULES.md#reproducible-local-demonstration) for the fixtures and historical contract.
-
-## Dashboard and reporting demonstration
-
-Sign in as a Finance Analyst, Reviewer or Auditor and open **Dashboard**. Select a bank account and booking period to isolate a credit cohort. Open **Reports** to inspect the related invoice, bank, discrepancy, settlement, activity and import records. A Reviewer or Auditor can download the applied report filters as CSV. The [metric and CSV contract](docs/SPEC.md#m7-operational-metrics) describes the dates, amounts and permissions.
-
-To provision synthetic Atlas Finance and Orion Services organizations and run the demonstration, use the disposable loopback Compose stack from [Run locally](#run-locally). The script provisions temporary synthetic accounts and verifies the figures against the reporting fixture.
-
-```sh
-npm --prefix src/web ci
-(cd src/web && npx --no-install playwright install chromium --only-shell)
-LEDGERLENS_REVIEW_DIRECTORY="$PWD/artifacts/m7-review" python3 tests/smoke/reporting.py
-```
-
-The optional review directory stores rendered screenshots locally. Marketplace replay, counterfactual and rule screenshots are captured by the marketplace browser suite when the same environment variable is set.
+The demo prints the loopback URL and synthetic Auditor email. Use the password you entered at the prompt and enroll your own authenticator. The demo keeps its own volumes and uses Docker-assigned loopback ports. Subsequent startup uses `bash tools/portfolio-demo.sh start`. [Demo guide and workflow tour](docs/DEMO.md)
 
 ## Verification
 
-```sh
-dotnet restore LedgerLens.slnx --locked-mode
-dotnet build LedgerLens.slnx --configuration Release --no-restore
-dotnet test LedgerLens.slnx --configuration Release --no-build --filter "Category!=PostgreSQL"
-npm --prefix src/web ci
-npm --prefix src/web run lint
-npm --prefix src/web run typecheck
-npm --prefix src/web run build
-docker compose config --quiet
-docker compose up --build --wait
-python3 tests/smoke/compose.py
-python3 tests/smoke/imports.py
-python3 tests/smoke/reconciliation.py
-set -a
-. ./.env
-set +a
-export LEDGERLENS_TEST_CONNECTION="Host=127.0.0.1;Port=${LEDGERLENS_DB_PORT:-5433};Database=ledgerlens;Username=ledgerlens_runtime;Password=${LEDGERLENS_RUNTIME_PASSWORD};Timeout=5"
-export LEDGERLENS_TEST_MIGRATOR_CONNECTION="Host=127.0.0.1;Port=${LEDGERLENS_DB_PORT:-5433};Database=ledgerlens;Username=ledgerlens_migrator;Password=${LEDGERLENS_MIGRATOR_PASSWORD};Timeout=5"
-export LEDGERLENS_TEST_OWNER_CONNECTION="Host=127.0.0.1;Port=${LEDGERLENS_DB_PORT:-5433};Database=postgres;Username=ledgerlens_owner;Password=${POSTGRES_PASSWORD};Timeout=5"
-dotnet test LedgerLens.slnx --configuration Release --no-build --filter "Category=PostgreSQL"
-dotnet tool restore
-dotnet tool run dotnet-ef migrations has-pending-model-changes --no-build --configuration Release \
-  --project src/backend/LedgerLens.Infrastructure --startup-project src/backend/LedgerLens.Api
-dotnet package list --project LedgerLens.slnx --no-restore --include-transitive --vulnerable
-npm --prefix src/web audit --audit-level=high
-```
+The regression baseline covers 119 .NET tests, including 54 with real PostgreSQL, and seven Chromium journeys. The verification guide lists locked restore, build, EF checks, dependency audits and local runtime commands. [Local verification commands](docs/DEVELOPMENT.md#verification) · [Execution record](docs/PROGRESS.md)
 
-For a Chromium check of upload, preview, confirmation, and source inspection, install the Playwright browser without system changes and run the browser option against that same local test application.
+The M9 portfolio assessment combined STRIDE threat modelling, AI-assisted source review, five custom Semgrep rules, authenticated passive ZAP, Trivy dependency and image analysis, Gitleaks and CycloneDX inventories. The scoped OWASP ASVS results were **18 verified, 8 partially verified, 1 not tested and 1 not applicable**. Authenticated active DAST, project-owner manual security testing, independent human assurance and production infrastructure verification remain deferred. Hosted CI execution remains pending. [Assessment scope and results](docs/SECURITY_ASSESSMENT.md) · [Selected ASVS controls](docs/ASVS_MATRIX.md) · [Findings and remediation](docs/SECURITY_FINDINGS.md)
 
-```sh
-(cd src/web && npx --no-install playwright install chromium --only-shell)
-for suite in imports reconciliation investigation marketplace reporting; do
-  docker compose restart app
-  docker compose up -d --wait
-  case "$suite" in
-    imports|reconciliation) python3 "tests/smoke/$suite.py" --browser || break ;;
-    *) python3 "tests/smoke/$suite.py" || break ;;
-  esac
-done
-docker compose restart app
-docker compose up -d --wait
-python3 tests/smoke/investigation.py --advanced
-docker compose restart app
-docker compose up -d --wait
-python3 -B tests/smoke/authentication.py
-```
+## Documentation and scope
 
-The [M8 benchmark report](docs/BENCHMARKS.md) includes commands for the seeded engine comparisons and separate PostgreSQL and HTTP measurements.
+| Topic | Guide |
+|---|---|
+| System design and tenant boundaries | [Architecture](docs/ARCHITECTURE.md), [threat model](docs/THREAT_MODEL.md) |
+| Financial behavior and limitations | [Specification](docs/SPEC.md), [matching](docs/MATCHING_ALGORITHMS.md), [investigations](docs/INVESTIGATIONS.md) |
+| Operations and local recovery | [Development](docs/DEVELOPMENT.md), [PostgreSQL recovery](docs/POSTGRESQL_MIGRATION.md) |
+| Portfolio and release | [CV and interview material](docs/PORTFOLIO.md), [changelog](CHANGELOG.md), [roadmap](docs/ROADMAP.md) |
 
-M9 is complete for the owner-approved, synthetic-data portfolio scope using default PostgreSQL Alpine. Its evidence covers security hardening, automated regression and scanner results, authenticated passive ZAP and agent-assisted functional security checks. Authenticated active DAST, owner-led manual assessment, independent third-party assessment and production-topology checks are deferred. Production readiness remains unverified. [Assessment and reproduction commands](docs/SECURITY_ASSESSMENT.md) · [Future security assurance](docs/ROADMAP.md#future-security-assurance) · [HTTPS and Data Protection settings](SECURITY.md#deployment-settings)
+LedgerLens is a synthetic-data portfolio application. Certified accounting, live banking or marketplace connections, real financial data and production operation are outside the verified scope. Reconciliation supports TRY, UBL-TR invoice XML and the documented CSV formats. Candidate search and report exports have explicit limits. The legacy Bookworm image has an open advisory gate. See the roadmap for future security assurance and wider reconciliation scope.
 
-Run the smoke check and PostgreSQL tests against a disposable local Compose instance. Integration tests create synthetic rows that persist until the test database is retired. The populated-M4 upgrade test creates and drops its own temporary database using the local Compose owner connection. The smoke check queries PostgreSQL, verifies the served frontend, briefly stops the database to test the health contract, and restarts it. CI also uses [Gitleaks](https://github.com/gitleaks/gitleaks) to scan Git history and the checked-out files. To scan an uncommitted local worktree, copy only the files intended for Git into a temporary directory.
+## License
 
-```sh
-scan_dir=$(mktemp -d)
-git ls-files --cached --others --exclude-standard -z |
-  tar --null -T - -cf - |
-  tar -xf - -C "$scan_dir"
-gitleaks dir --redact "$scan_dir"
-```
-
-## Troubleshooting
-
-- If Compose cannot reach the engine, inspect `docker context show` and `docker info`. In rootless mode select the context or socket for your user daemon.
-- If a port is occupied, update the corresponding value in `.env` and restart the local stack. The Vite proxy targets the local API at port 5080.
-- If liveness is healthy and readiness returns 503, check `docker compose ps` and the application/database logs. Confirm that the API connection settings match the running database. An existing volume retains the passwords used to initialize it. Reuse those values or create a fresh isolated Compose project with separate ports for a clean installation.
-- The local application container can log an optional `libgssapi_krb5.so.2` warning. Verify readiness to check the password-authenticated connection. [Npgsql 10 release notes](https://www.npgsql.org/doc/release-notes/10.0.html)
-- Restore the pinned SDK and the Node version in `.nvmrc` when a locked dependency install fails. Regenerate lockfiles as part of an intentional dependency change.
-
-See [architecture](docs/ARCHITECTURE.md), [security policy](SECURITY.md), and [license](LICENSE).
+[MIT](LICENSE)

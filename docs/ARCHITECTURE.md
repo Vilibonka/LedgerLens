@@ -6,13 +6,36 @@ LedgerLens uses one ASP.NET Core application and one PostgreSQL instance. Vite p
 
 | Boundary | Responsibility |
 |---|---|
-| `src/backend/LedgerLens.Domain` | Financial record shapes and checked TRY conversions. |
-| `src/backend/LedgerLens.Infrastructure` | Npgsql, EF Core, Identity storage, financial mappings, health probe, and migrations. |
+| `src/backend/LedgerLens.Domain` | Exact-reference and bounded subset-sum matching, checked TRY arithmetic, and the temporal settlement engine. |
+| `src/backend/LedgerLens.Infrastructure` | EF Core and Npgsql, Identity storage, ingestion, financial queries and writes, reporting, readiness, and migrations. |
 | `src/backend/LedgerLens.Api` | Session and organization API, request authorization, audit writes, health, OpenAPI, and operator commands. |
 | `src/web` | Sign-in, themed organization workspace, dashboard, paginated reports and existing financial and governance views. |
 | `tests` | API contract tests, PostgreSQL integration tests, and Compose smoke checks. |
 
 `GET /health/live` checks API responsiveness. `GET /health/ready` issues `SELECT 1` using the configured PostgreSQL connection. The one-shot Compose migrator must succeed before the application starts. Development OpenAPI is available at `/openapi/v1.json`.
+
+```mermaid
+flowchart LR
+    subgraph Client["Untrusted client boundary"]
+        Browser["React browser · uploads, reports, MFA"]
+    end
+    subgraph App["Non-root ASP.NET Core · same origin"]
+        Identity["Identity · TOTP · CSRF"]
+        Policy["Live organization and role check"]
+        Modules["Imports · reconciliation · investigations · marketplace · reporting"]
+        Domain["Domain · deterministic matching and settlement"]
+        Storage["Infrastructure · parsers, EF Core and Npgsql"]
+        Policy --> Modules
+        Modules --> Domain
+        Modules --> Storage
+        Identity --> Storage
+    end
+    Browser -->|"HTTPS by default · explicit loopback HTTP in Compose"| Identity
+    Browser -->|"Authorized organization route"| Policy
+    Storage -->|"Restricted runtime role"| DB[("PostgreSQL · financial and identity history")]
+    Bootstrap["Operator command · password on stdin"] --> Identity
+    Migrate["One-shot migrator · schema authority"] --> DB
+```
 
 ## Session and organization scope
 
@@ -56,9 +79,87 @@ Amounts use signed PostgreSQL `bigint` minor units. Check constraints require TR
 
 Audit records contain action, timestamp, actor, organization, resource, correlation, and optional membership role deltas. Login failures have no actor or organization. Successful login and logout have an authenticated actor with no organization. Organization activity is visible only to its Auditor. The database role can append audit events. Database owners, backups, and administrators remain outside the append-only guarantee. M5 audit events point to immutable review decisions.
 
-## Approved evolution
+```mermaid
+erDiagram
+    ORGANIZATION ||--o{ MEMBERSHIP : scopes
+    IDENTITY_USER ||--o{ MEMBERSHIP : has
+    IDENTITY_USER ||--o{ IDENTITY_TOKEN : holds
+    ORGANIZATION ||--o{ BANK_ACCOUNT : registers
+    ORGANIZATION ||--o{ IMPORT_BATCH : retains
+    IMPORT_BATCH ||--o{ INVOICE : supports
+    IMPORT_BATCH ||--o{ BANK_TRANSACTION : supports
+    BANK_ACCOUNT ||--o{ BANK_TRANSACTION : scopes
+    BANK_ACCOUNT ||--o{ RECONCILIATION_RUN : captures
+    RECONCILIATION_RUN ||--o{ ALLOCATION : records
+    INVOICE ||--o{ ALLOCATION : credits
+    BANK_TRANSACTION ||--o{ ALLOCATION : funds
+    ORGANIZATION ||--o{ RULE_VERSION : publishes
+    ORGANIZATION ||--o{ MARKETPLACE_CALCULATION : saves
+    ORGANIZATION ||--o{ AUDIT_EVENT : scopes
+```
+
+The diagram shows selected logical relationships. Financial constraints use composite organization, source, account and currency keys where applicable. Captured rule versions are embedded in marketplace calculation evidence.
+
+## Financial ingestion and review
 
 M3 extends the source model with private preview and immutable original-file tables. Confirmation reuses the organization transaction lock for membership revalidation and import serialization. See [ingestion](INGESTION.md) for identity and retention. M4 persists bounded capture and result evidence, append-only allocations, and protected invoice balances. Imports and reconciliation share the organization lock and finance revision. See [matching algorithms](MATCHING_ALGORITHMS.md) for execution, concurrency and reproduction. M5 adds protected payment balances, compensating ledger entries, and versioned case observations and decisions. See [investigations](INVESTIGATIONS.md) for scope, transitions and separation of duties. M6 adds effective-dated rules, immutable settlement calculations, temporal balance queries and read-only scenarios. Its reviewed deposits consume the existing protected payment balance. See [marketplace and temporal rules](TEMPORAL_FINANCIAL_RULES.md). See [financial invariants](FINANCIAL_INVARIANTS.md) for the approved balance and reproducibility contracts.
+
+```mermaid
+flowchart TD
+    Upload["Analyst uploads bounded UBL-TR XML or CSV"] --> Preview["Parse and validate · hash file · classify rows"]
+    Preview --> Confirm{"Owned preview confirmed?"}
+    Confirm -->|"Yes"| Sources["Revalidate under organization lock · persist sources, provenance and audit"]
+    Confirm -->|"Rejected or expired"| Halt["No source posting"]
+    Sources --> Capture["Capture sources, opening balances and revision"]
+    Capture --> Exact["Deterministic exact-reference pass"]
+    Exact --> Supported["Supported full and partial automatic allocations"]
+    Exact --> Pending["Remaining funds and discrepancies"]
+    Pending --> Candidates["Single and bounded grouped proposals · retain rationale"]
+    Candidates --> Review["Reviewer examines sources and records reason"]
+    Supported --> Financial["Transactional financial writer"]
+    Review --> Financial
+    Financial --> History["Ledger, balances and append-only audit"]
+    History --> Auditor["Auditor inspects source, decision and replay"]
+```
+
+### Financial writes under concurrency
+
+```mermaid
+sequenceDiagram
+    participant Api as API writer
+    participant DB as PostgreSQL
+    participant Engine as Domain engine
+    Api->>DB: Capture inputs and revision in repeatable read
+    DB-->>Api: Stable snapshot
+    Api->>Engine: Calculate proposed outcome
+    Api->>DB: Start write transaction and lock organization
+    Api->>DB: Recheck role, idempotency key, revision and live capacity
+    alt New request with valid current evidence
+        Api->>DB: Commit result, applicable postings, balance updates and audit
+    else Identical recorded request
+        DB-->>Api: Return recorded result
+    else Stale snapshot or conflicting write
+        Api->>DB: Roll back and return conflict
+    end
+```
+
+Reviewer actions recheck eligible source balances under the same organization lock before committing. Reversals append compensating entries and referenced allocations bound the amount. Marketplace bank decisions share the protected payment capacity with invoice reconciliation.
+
+### Temporal rules, replay and counterfactuals
+
+```mermaid
+flowchart TD
+    Capt["Capture settlement scope and two cutoffs"] --> Inputs["Visible source records and effective rule catalogue"]
+    Inputs --> Select["Select published version by event date and recorded cutoff"]
+    Select --> Engine["Evaluate expected components with decimal rates and explicit rounding"]
+    Engine --> Saved[("Immutable input, result, engine version and SHA-256")]
+    Saved --> Replay["Replay stored input with recorded policy"]
+    Replay --> Verify["Compare calculated hash with saved result"]
+    Saved --> Scenario["Apply proposed rate, rule or refund to a working copy"]
+    Scenario --> Output["Return hypothetical components and difference"]
+```
+
+The recorded cutoff limits which facts and publications can be seen. The business cutoff limits which financial events are in scope. Missing or contradictory evidence can leave an outcome unresolved. Historical captures and scenarios do not post a new bank allocation. [Temporal contract](TEMPORAL_FINANCIAL_RULES.md) · [Financial invariants](FINANCIAL_INVARIANTS.md)
 
 ## Operational reporting
 

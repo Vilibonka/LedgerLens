@@ -1,3 +1,4 @@
+import assert from "node:assert/strict"
 import { readFile, readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { chromium } from "playwright"
@@ -45,6 +46,17 @@ try {
   await page.getByLabel("Business cutoff").fill(settings.cutoff)
   await page.getByRole("button", { name: "Start run", exact: true }).click()
   await page.getByRole("heading", { name: "Run details" }).waitFor()
+  await row("full-600").getByText("Partially matched", { exact: true }).waitFor()
+  await row("full-400").getByText("Fully matched", { exact: true }).waitFor()
+  await row("shared").getByText("Unresolved", { exact: true }).waitFor()
+  await row("equal-unrelated").getByText("Unmatched", { exact: true }).waitFor()
+  await page.getByText(/cutoff 30 Nov 2026/).waitFor()
+  const copy = page.getByRole("button", { name: /^Copy ID / }).first()
+  const identifier = (await copy.getAttribute("aria-label")).slice("Copy ID ".length)
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: settings.origin })
+  await copy.click()
+  await page.getByRole("status").filter({ hasText: "Copied" }).waitFor()
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), identifier)
   await row("full-600").getByText("600.00 TRY", { exact: true }).waitFor()
   await row("full-400").getByText("400.00 TRY", { exact: true }).waitFor()
   await row("partial-500").getByText("500.00 TRY", { exact: true }).waitFor()

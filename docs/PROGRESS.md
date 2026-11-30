@@ -10,7 +10,25 @@ Verified on 2026-12-01.
 - **M7** is implemented and verified locally. The organization workspace adds role-aware navigation, persistent themes, a financial dashboard, seven filterable reports and audited CSV downloads.
 - **M8** is implemented and verified locally. Combined payment proposals use a bounded search and the existing review workflow. Engine, PostgreSQL and HTTP benchmark results are recorded with reproduction commands.
 - **M9 is complete for the approved portfolio scope.** The project owner approved the narrowed scope on 2026-12-01. The default Alpine gate passed, and review of the vulnerability register found no unresolved confirmed critical or high findings for that configuration. [Scope decision](PLAN.md#m9-portfolio-scope-decision) · [Verification](#m9-portfolio-verification)
-- **M10 has not started.** The portfolio acceptance criteria are satisfied. M10 requires separate approval.
+- **M10-A is complete locally.** The final synthetic demo, UI polish, documentation, screenshots, release draft, and Alpine restore rehearsal are verified. [Local results](#m10-a-local-verification)
+- **M10-B is pending.** Hosted GitHub Actions, release version selection and publication require separate owner authorization.
+
+## M10-A local verification
+
+Verified on 2026-12-01 against PostgreSQL 18.7 Alpine, .NET SDK 10.0.404, Node.js 24.22.3, npm 11.19.1, Docker 29.10.1 and Compose 5.8.1. The rootless builder needed the documented [build-only networking override](DEVELOPMENT.md#rootless-docker-build-networking). Runtime ports used loopback and the demo used independent, newly initialized volumes.
+
+| Check | Result |
+|---|---|
+| Build and .NET regressions | Locked restore, clean Release build, and EF Core 10.0.15 model check passed. The ordered balance assertion uses a nullable sequence comparison and the clean build reported zero warnings and errors. **119 passed, zero failed or skipped**, including 65 unit/API checks and 54 real PostgreSQL checks. |
+| Frontend and demo | Locked npm install, ESLint, TypeScript and Vite build passed. **Seven Chromium journeys passed** on the final image. They cover TOTP and recovery, scope and roles, imports, full and partial application, reviewed grouped proposals and reversals, historical rules, replay, scenarios, reports, audited CSV and audit history. Browser checks also covered clipboard round-trip, explicit payment labels, percentage rendering, keyboard navigation, contrast, and mobile and tablet overflow. |
+| Installation and restart | Compose configuration, fresh Alpine startup, six migrations and secure operator bootstrap passed. Readiness moved 200 → 503 → 200 during database downtime and restart while liveness stayed 200. Demo stop/start reopened the same synthetic data and reproduced both saved results. Direct Kestrel TLS 1.3 verified a trusted local certificate, HTTPS readiness, HSTS, secure antiforgery cookies, HTTP API rejection and an encrypted owner-only key ring. |
+| Quick Start checkpoint | Chromium verified administrator bootstrap at `http://127.0.0.1:8080` on the supported Alpine loopback profile. Pending MFA restricted organization access, TOTP enrollment issued the expected HttpOnly session cookie, and reload retained the session. Logout required CSRF and a recovery code completed a fresh MFA sign-in. |
+| Backup and restore | A private logical archive restored into a second Alpine volume. All **33 tables and 3,602 rows** matched, including 74 enrolled MFA users, allocations, reversals, rules, run evidence and audit history. The restored Auditor authenticated with an unused recovery code while a consumed code was rejected. Two saved replays and five scoped application views matched. [Rehearsal and rollback](POSTGRESQL_MIGRATION.md#default-alpine-restore-rehearsal) |
+| Security and release contents | Seven helper checks and five custom Semgrep rule tests passed. Strict Semgrep scanned 102 intended source targets with zero findings or diagnostics. Gitleaks found no secrets in the scanned ten-commit history or intended worktree. NuGet and npm reported zero known vulnerable packages. Trivy 0.76.2 cleared the repository and final application and Alpine images with zero high or critical entries in the 2026-11-30 advisory snapshot. Three CycloneDX 1.7 inventories passed schema validation. `actionlint`, relative Markdown links, PNG references and Git diff checks passed. |
+
+The portfolio README uses the M8 evidence, including 100 independent batches for the 100,000-record case. The engine and saved benchmark results remain the ones reported in [Benchmarks](BENCHMARKS.md). The [demo guide](DEMO.md) includes ten sanitized captures of the final app. The [portfolio material](PORTFOLIO.md), [release draft](RELEASE_DRAFT.md), and [changelog](../CHANGELOG.md) are prepared for review.
+
+The scoped M9 ASVS record remains 18 verified, eight partially verified, one not tested and one not applicable. Authenticated active DAST, project-owner manual security testing, independent human assurance and production infrastructure verification remain deferred. Legacy Bookworm advisory triage and hosted CI stay open. [Scope and evidence](SECURITY_ASSESSMENT.md)
 
 ## M9 portfolio verification
 

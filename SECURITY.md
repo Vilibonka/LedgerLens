@@ -2,7 +2,7 @@
 
 LedgerLens is a portfolio application for synthetic financial records. Scope security testing to authorized isolated local instances running synthetic data.
 
-Report a suspected vulnerability privately to the repository maintainer. When GitHub private vulnerability reporting is available, use the repository's Security tab. Include the affected version, expected and observed behavior, impact, and sanitized verification evidence. Keep credentials and sensitive records out of reports.
+Report a suspected vulnerability privately to the repository maintainer. When GitHub private vulnerability reporting is available, use the repository's Security tab. If the feature is unavailable, ask the maintainer for a private channel before sharing details. Include the affected revision, expected and observed behavior, impact, and sanitized verification evidence. Keep credentials and sensitive records out of reports.
 
 The maintainer triages private reports by affected version, trust boundary, demonstrated impact and exposure. Use the [finding register](docs/SECURITY_FINDINGS.md) format for a sanitized record. The [assessment](docs/SECURITY_ASSESSMENT.md) records executed checks and the [threat model](docs/THREAT_MODEL.md) identifies asset and trust boundaries. Material residual risks require an explicit owner decision.
 

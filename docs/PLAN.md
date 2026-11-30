@@ -14,7 +14,10 @@ M0 and M1 are authorized. Each later milestone starts with separate approval. Fi
 | **M7** | Add dashboards, reports, and protected CSV export. Assert reported totals, denominators, aging, and derived import statistics against the independently defined golden dataset. |
 | **M8** | Evaluate bounded subset-sum and compare to the earlier strategy. Benchmark 1,000, 10,000, and, where hardware permits, 100,000 records. Report precision, recall, false positives, unresolved rate, execution time, memory, and import throughput. Add OR-Tools if measured benefit justifies it. |
 | **M9** | Harden the synthetic-data portfolio application. Record secure code review, SAST with LedgerLens rules, SCA, secret scanning, SBOMs, security CI checks, authenticated passive ZAP, and agent-assisted functional security verification. Track findings, verify fixes with security regressions, and map selected ASVS controls to evidence. The supported default PostgreSQL Alpine configuration must pass the critical and high severity gate and have no unresolved confirmed critical or high findings. |
-| **M10** | Produce a repeatable demo, migration and restore rehearsal, and portfolio documentation. Deployment and publication require approval. |
+| **M10-A** | Polish the existing UI, verify a clean Alpine installation and a repeatable synthetic demo, rehearse disposable backup and restore, and prepare screenshots, portfolio and release documentation. Local scope only. |
+| **M10-B** | Obtain separate publication authorization. Verify hosted GitHub Actions on the intended release revision before publishing a version or release. |
+
+The owner authorized M10-A on 2026-12-01. The release draft remains unversioned until the publication decision.
 
 ## M9 portfolio scope decision
 
@@ -28,4 +31,4 @@ Use stable source ordering and bounded candidate sets. Initial matching uses exa
 
 M4 golden examples include TRY 1,000 cleared by 600 plus 400 and TRY 800 with a 500 receipt and a 300 remainder. Include same-reference/different-issuer and distinct-transaction duplicate-payment cases. Keep the independently specified expectations separate from generator logic.
 
-For baseline checks, run the [README verification commands](../README.md#verification). M5 adds Playwright. M8 adds a repeatable benchmark command. M9 runs against an authorized, isolated local environment with synthetic records. Repository documents and CI artifacts carry remediation and verification evidence.
+For baseline checks, run the [README verification commands](DEVELOPMENT.md#verification). M5 adds Playwright. M8 adds a repeatable benchmark command. M9 runs against an authorized, isolated local environment with synthetic records. Repository documents and CI artifacts carry remediation and verification evidence.

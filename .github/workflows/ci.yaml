@@ -85,12 +85,15 @@ jobs:
           docker compose config --quiet
           docker compose up --build --wait
           python3 tests/smoke/compose.py
-          python3 tests/smoke/imports.py
-          python3 tests/smoke/reconciliation.py
 
-      - name: Verify M5 Chromium workflow against PostgreSQL
+      - name: Verify imports, reconciliation, and review in Chromium
         run: |
           (cd src/web && npx --no-install playwright install --with-deps chromium --only-shell)
+          for suite in imports reconciliation; do
+            docker compose restart app
+            docker compose up -d --wait
+            python3 -B "tests/smoke/$suite.py" --browser
+          done
           docker compose restart app
           docker compose up -d --wait
           python3 tests/smoke/investigation.py

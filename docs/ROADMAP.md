@@ -9,7 +9,8 @@
 | M7 | Record-derived reporting and core journey coverage. |
 | M8 | Reproducible benchmarks and bounded matching improvements. |
 | M9 | Security hardening and scoped local verification for the synthetic-data portfolio application. |
-| M10 | Reproducible portfolio demo, migration and restore rehearsal, and deployment preparation. |
+| M10-A | Reproducible synthetic demo, presentation polish, local restore rehearsal and release preparation. |
+| M10-B | Hosted CI verification and publication after separate owner authorization. |
 
 Potential later work includes Excel imports, additional invoice profiles, multi-currency reconciliation, and offline analytics. Google OR-Tools and OpenTelemetry require demonstrated benefit. See [the plan](PLAN.md) for milestone acceptance and [progress](PROGRESS.md) for verified status.
 

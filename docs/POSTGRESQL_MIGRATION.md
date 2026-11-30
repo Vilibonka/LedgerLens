@@ -1,11 +1,11 @@
-# PostgreSQL Bookworm to Alpine rehearsal
+# PostgreSQL logical restore and rollback
 
 Use this procedure with two disposable, loopback-bound Compose projects and synthetic data. Keep any existing installation and its Bookworm volume intact. PostgreSQL 18.7 logical archives can be restored into another PostgreSQL 18.7 cluster. Source and target use separate volumes because GNU libc and musl produce different collation behavior. The restore rebuilds indexes under the target rules. Never mount a Bookworm data directory into Alpine.
 
 ## Prepare the source and target
 
 1. Build both pinned images. Use `-f compose.yaml -f compose.bookworm.yaml` for the source and `-f compose.yaml` for the target. Use distinct project names beginning with `ledgerlens-m9-rehearsal-`, distinct loopback ports and independently generated credentials. Keep the database name `ledgerlens` and the three packaged role names. PostgreSQL initialization creates the roles and database-level grants. The dump will preserve ownership and object grants. Keep the target application and migration service stopped until the restore finishes.
-2. Launch the source stack with Bookworm. Populate it with the synthetic reconciliation, investigation, marketplace and reporting journeys from the [README](../README.md#verification). The investigation and marketplace journeys include a reversal and a verified refund. Save the invoice and marketplace replay responses and hashes from a synthetic Auditor account. Record its private credentials outside Git for the rehearsal.
+2. Launch the source stack with Bookworm. Populate it with the synthetic reconciliation, investigation, marketplace and reporting journeys from the [README](DEVELOPMENT.md#verification). The investigation and marketplace journeys include a reversal and a verified refund. Save the invoice and marketplace replay responses and hashes from a synthetic Auditor account. Record its private credentials outside Git for the rehearsal.
 3. Stop the source application and any other writers. Start only the target database with the Alpine profile and an empty volume. Check server version, UTF-8 encoding, locale provider, locale settings and installed extensions. The source used GNU libc 2.36 and the Alpine target used musl, both with `en_US.utf8`. The measured sort order for the Turkish and mixed-case sample differs. Identifier normalization is application-defined and separate from display sorting.
 
 ## Back up and restore
@@ -43,5 +43,13 @@ The 2026-11-30 MFA rehearsal used the final MFA application build on both images
 On 2026-12-01, all 119 .NET tests passed against that restored Alpine database, including 54 PostgreSQL tests. EF Core detected no pending model changes.
 
 If a restore or verification fails, keep traffic on Bookworm. Stop the failed target and start the original Bookworm stack with its original volume and credentials. If the target has ever accepted real writes, reconcile those changes before any rollback. This procedure authorizes no live cutover. Remove rehearsal archives and disposable synthetic volumes when their evidence is recorded.
+
+## Default Alpine restore rehearsal
+
+On 2026-12-01, the M10-A rehearsal used two disposable PostgreSQL 18.7 Alpine projects and the final release-candidate application image. The source was populated by the synthetic portfolio demo. The target used independently generated database credentials and its own database and application key volumes. The archive and SHA-256 check stayed in private local storage. The logical restore ran in a single transaction before the target application or migrator started.
+
+The comparator matched **33 tables and 3,602 rows** by byte-ordered SHA-256 and row count. It also matched the schema, owners, grants, constraints, indexes and routines. The data included 24 organizations, 76 memberships, 74 enrolled MFA accounts, 231 import batches, 72 reconciliation allocations, three reversals, 32 rule publications, 38 saved invoice runs, 14 marketplace calculations and 754 audit events. On the target, an Auditor's previously used recovery code failed, an unused pre-backup code opened a fresh session, and the invoice and marketplace replays matched their saved result hashes. Dashboard, imports, bank transactions, financial rules and scoped audit data matched the source. The demo's stop/start cycle reopened the original synthetic volume and reproduced the two original results again.
+
+For a same-profile rehearsal, use the dump and restore commands above with two separate Alpine projects. Use a `ledgerlens-m10-rehearsal-*` target name and pass `--require-mfa` to the comparison script. Keep the target stopped until the restore and catalog checks finish. If verification fails, stop the target and resume the original stack with its original volume and key ring. A database archive does not include the application's Data Protection key ring. Plan for fresh sessions when using a new ring. Protect archives as credential material. Older archives may contain unhashed recovery codes. [Deployment settings](../SECURITY.md#deployment-settings)
 
 References [PostgreSQL SQL dump](https://www.postgresql.org/docs/18/backup-dump.html), [pg_restore](https://www.postgresql.org/docs/18/app-pgrestore.html), [collation support](https://www.postgresql.org/docs/18/collation.html) and the [official PostgreSQL image](https://hub.docker.com/_/postgres).

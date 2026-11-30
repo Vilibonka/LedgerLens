@@ -2,6 +2,8 @@
 
 ## Candidates
 
+The [grouped proposal capture](screenshots/grouped-matching.png) shows two exact covers and their missing evidence. The [discrepancy capture](screenshots/investigation.png) shows a source invoice, its current balance and the saved run observation.
+
 A completed run stores its automatic result and versioned investigation observations in the same transaction. `investigation-v1` evaluates the captured sources and the resulting balances after that run's automatic postings. It compares incoming credits with remaining funds against scoped invoices. Each run has one organization, one registered bank source and account, and TRY currency. Invoice identities retain the source, issuer, document number and UUID.
 
 | Strategy | Score | Evidence |

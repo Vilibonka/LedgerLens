@@ -1,8 +1,8 @@
-import { formatTimestamp } from "./financialDate"
+import { formatDate, formatTimestamp } from "./financialDate"
 import { useEffect, useState, type FormEvent } from "react"
 import { Button } from "@/components/ui/button"
-import { PageHeader, Pagination } from "./WorkspaceUi"
-import { formatTry } from "./financialMoney"
+import { CopyIdentifier, PageHeader, Pagination, SignedAmount } from "./WorkspaceUi"
+import { formatRuleRate, formatTry } from "./financialMoney"
 import { ApiError, api, type Role } from "./sessionApi"
 
 type RecordKind = "Order" | "Settlement" | "Refund"
@@ -172,11 +172,11 @@ export function FinancialRulesWorkspace({ organizationId, role }: { organization
           <div className="table-scroll" tabIndex={0}><table className="financial-table">
             <thead><tr><th scope="col">Scope and version</th><th scope="col">Effective interval</th><th scope="col">Terms</th><th scope="col">Publication</th></tr></thead>
             <tbody>{rules.value.slice(0, pageSize).map((rule) => <tr key={rule.id}>
-              <td><strong>{rule.marketplace} · {label(rule.kind)}</strong><br /><code>{rule.id}</code>
-                {rule.supersedesId && <p>Supersedes <code>{rule.supersedesId}</code></p>}</td>
-              <td>{rule.start} → {rule.effectiveEnd ?? "Open-ended"}{rule.replaced && <p>Replaced in the current catalogue</p>}</td>
-              <td>{rule.rate ?? money(rule.fixedMinor)} · {label(rule.basis)} · {label(rule.rounding)}<p>{rule.reason}</p></td>
-              <td>{rule.publishedAt ? <>{formatTimestamp(rule.publishedAt)}<br />{rule.publishedBy}</> : <>
+              <td><strong>{rule.marketplace} · {label(rule.kind)}</strong><br /><CopyIdentifier value={rule.id} />
+                {rule.supersedesId && <p>Supersedes <CopyIdentifier value={rule.supersedesId} /></p>}</td>
+              <td>{formatDate(rule.start)} → {rule.effectiveEnd ? formatDate(rule.effectiveEnd) : "Open-ended"}{rule.replaced && <p>Replaced in the current catalogue</p>}</td>
+              <td>{rule.rate === null ? money(rule.fixedMinor) : formatRuleRate(rule.rate)} · {label(rule.basis)} · {label(rule.rounding)}<p>{rule.reason}</p></td>
+              <td>{rule.publishedAt ? <>{formatTimestamp(rule.publishedAt)}<br />{rule.publishedBy && <CopyIdentifier value={rule.publishedBy} />}</> : <>
                 Draft {role === "Administrator" && <Button disabled={busy} aria-label={`Publish ${rule.kind} rule`} onClick={() => void perform(async () => {
                   await post(`${root}/drafts/${rule.id}/publish`)
                   return "Rule version published."
@@ -220,7 +220,7 @@ export default function MarketplaceWorkspace({ organizationId, role, initialRunI
         : runs.value.length === 0 ? <p>No calculations have been saved.</p> : <section className="panel marketplace-form">
           <div className="table-scroll" tabIndex={0}><table className="financial-table"><thead><tr><th scope="col">Settlement</th><th scope="col">Merchant</th><th scope="col">Cutoff</th><th scope="col">Captured</th><th scope="col">Evidence</th></tr></thead>
             <tbody>{runs.value.slice(0, pageSize).map((run) => <tr key={run.id}>
-              <td>{run.marketplace} / {run.settlementKey}</td><td>{run.merchant}</td><td>{run.cutoff}</td>
+              <td>{run.marketplace} / {run.settlementKey}</td><td>{run.merchant}</td><td>{formatDate(run.cutoff)}</td>
               <td>{formatTimestamp(run.completedAt)}</td><td><Button onClick={() => setRunId(run.id)}>Inspect calculation</Button></td>
             </tr>)}</tbody></table></div>
           <Pagination page={page + 1} hasNext={runs.value.length > pageSize} setPage={(next) => setPage(next - 1)} />
@@ -233,7 +233,7 @@ export default function MarketplaceWorkspace({ organizationId, role, initialRunI
             <th scope="col" className="money">Reported amount</th><th scope="col">Evidence</th><th scope="col">Review</th></tr></thead>
             <tbody>{rows.value.slice(0, pageSize).map((record) => <tr key={record.id}>
               <td>{record.key}{record.orderKey && <p>Order {record.orderKey}</p>}{record.settlementKey && <p>Settlement {record.settlementKey}</p>}</td>
-              <td>{record.marketplace} / {record.merchant}</td><td>{record.eventDate}</td>
+              <td>{record.marketplace} / {record.merchant}</td><td>{formatDate(record.eventDate)}</td>
               <td className="money">{formatTry(record.amountMinor)}</td>
               <td><SourceLink root={root} batch={record.importBatchId} text={`${record.sourceReference} (row ${record.row})`} /></td>
               <td>{record.decisionAction === "Deposit" ? "Bank deposit confirmed" : record.decisionAction === "CashRefund" ? "Cash outflow confirmed"
@@ -319,7 +319,7 @@ function HistoricalBalance({ base, accounts }: { base: string; accounts: Account
         <h2>{title}</h2>
         {values.length === 0 ? <p>No records meet these cutoffs.</p> : <div className="table-scroll" tabIndex={0}><table className="financial-table">
           <thead><tr><th scope="col">Reference</th><th scope="col">Event date</th><th scope="col" className="money">Original</th><th scope="col" className="money">Remaining</th></tr></thead>
-          <tbody>{values.map((row) => <tr key={row.id}><td>{row.key}</td><td>{row.eventDate}</td>
+          <tbody>{values.map((row) => <tr key={row.id}><td>{row.key}</td><td>{formatDate(row.eventDate)}</td>
             <td className="money">{formatTry(row.originalMinor)}</td><td className="money">{formatTry(row.remainingMinor)}</td></tr>)}</tbody>
         </table></div>}
       </section>)}
@@ -330,7 +330,7 @@ function HistoricalBalance({ base, accounts }: { base: string; accounts: Account
             <th scope="col" className="money">Confirmed by bank</th><th scope="col" className="money">Receivable</th></tr></thead>
           <tbody>{rows.value.marketplace.map((row) => <tr key={row.id}>
             <td>{row.marketplace} / {row.merchant} / {row.key} · {row.kind === "Refund" ? "Cash refund" : "Settlement"}</td>
-            <td>{row.eventDate}</td><td className="money">{formatTry(row.reportedMinor)}</td>
+            <td>{formatDate(row.eventDate)}</td><td className="money">{formatTry(row.reportedMinor)}</td>
             <td className="money">{row.confirmedAt ? formatTry(row.confirmedMinor) : "No bank decision"}</td>
             <td className="money">{row.receivableMinor === null ? "—" : formatTry(row.receivableMinor)}</td>
           </tr>)}</tbody>
@@ -362,12 +362,12 @@ function CalculationDetail({ root, runId, role }: { root: string; runId: string;
   return <section className="panel marketplace-form" aria-label="Settlement calculation breakdown">
     <h2>Settlement calculation breakdown</h2>
     <p>{run.marketplace} / {run.merchant} / {run.settlementKey} · {policy}</p>
-    <p>Business cutoff {input.businessCutoff} · Recorded through {formatTimestamp(input.recordedCutoff)}</p>
+    <p>Business cutoff {formatDate(input.businessCutoff)} · Recorded through {formatTimestamp(input.recordedCutoff)}</p>
     {input.historicalRecordedCutoff && <p>Historical capture for evidence review.</p>}
     <Totals outcome={outcome} />
     <h3>Confirmed source values</h3>
     {input.report ? <><p><SourceLink root={root} batch={input.report.source.batchId} text={input.report.source.reference} /> ·
-      Settlement {input.report.date}{input.report.bookingDate && ` · Booking ${input.report.bookingDate}`}</p>
+      Settlement {formatDate(input.report.date)}{input.report.bookingDate && ` · Booking ${formatDate(input.report.bookingDate)}`}</p>
       <dl className="source-details">
         {([["Gross sales", input.report.grossMinor], ["Commission", input.report.commissionMinor], ["Processing fee", input.report.processingMinor],
           ["Transaction fee", input.report.fixedMinor], ["Refunds", input.report.refundMinor], ["Other deductions", input.report.otherMinor]] as const)
@@ -376,14 +376,14 @@ function CalculationDetail({ root, runId, role }: { root: string; runId: string;
     <details>
       <summary>Orders, refunds and bank source evidence</summary>
       <ul>
-        {input.orders.map((row) => <li key={row.source.id}>Order {row.key} · {row.saleDate} · {formatTry(row.grossMinor)} ·
+        {input.orders.map((row) => <li key={row.source.id}>Order {row.key} · {formatDate(row.saleDate)} · {formatTry(row.grossMinor)} ·
           {" "}<SourceLink root={root} batch={row.source.batchId} text={row.source.reference} /></li>)}
-        {input.refunds.map((row) => <li key={row.source.id}>{row.mode} refund {row.key} · {row.eventDate} · {formatTry(row.amountMinor)} ·
+        {input.refunds.map((row) => <li key={row.source.id}>{row.mode} refund {row.key} · {formatDate(row.eventDate)} · {formatTry(row.amountMinor)} ·
           {" "}<SourceLink root={root} batch={row.source.batchId} text={row.source.reference} />
           {row.mode === "Cash" && (row.cashDebit
             ? <> · <SourceLink root={root} batch={row.cashDebit.batchId} text="Confirmed bank debit" /></>
             : " · Cash evidence pending at capture")}</li>)}
-        {input.deposits.map((row) => <li key={row.source.id}>Bank {row.key} · {row.bookingDate} · {formatTry(row.amountMinor)} ·
+        {input.deposits.map((row) => <li key={row.source.id}>Bank {row.key} · {formatDate(row.bookingDate)} · {formatTry(row.amountMinor)} ·
           Available at capture {formatTry(row.remainingMinor)} · <SourceLink root={root} batch={row.source.batchId} text="Bank original" /></li>)}
       </ul>
     </details>
@@ -392,7 +392,7 @@ function CalculationDetail({ root, runId, role }: { root: string; runId: string;
     {outcome.attribution.length > 0 && <><h3>Discrepancy attribution</h3><div className="table-scroll" tabIndex={0}><table className="financial-table">
       <thead><tr><th scope="col">Component</th><th scope="col" className="money">Source</th><th scope="col" className="money">Expected</th><th scope="col" className="money">Impact on net</th><th scope="col">Evidence needed</th></tr></thead>
       <tbody>{outcome.attribution.map((row) => <tr key={row.category}><td>{label(row.category)}</td><td className="money">{money(row.sourceMinor)}</td>
-        <td className="money">{money(row.expectedMinor)}</td><td className="money">{money(row.impactMinor)}</td><td>{row.evidence}</td></tr>)}</tbody>
+        <td className="money">{money(row.expectedMinor)}</td><td className="money"><SignedAmount minor={row.impactMinor} fallback="Unresolved" /></td><td>{row.evidence}</td></tr>)}</tbody>
     </table></div></>}
     <Evidence items={[...input.contradictoryEvidence, ...outcome.missingEvidence]} />
     <h3>Bank reconciliation</h3>
@@ -413,7 +413,7 @@ function Totals({ outcome }: { outcome: Outcome }) {
   return <dl className="investigation-metrics">
     <div><dt>Expected settlement</dt><dd>{money(outcome.expectedMinor)}</dd></div>
     <div><dt>Reported settlement</dt><dd>{money(outcome.actualMinor)}</dd></div>
-    <div><dt>Signed discrepancy</dt><dd>{money(outcome.differenceMinor)}</dd></div>
+    <div><dt>Signed discrepancy</dt><dd><SignedAmount minor={outcome.differenceMinor} fallback="Unresolved" /></dd></div>
   </dl>
 }
 
@@ -427,11 +427,11 @@ function Components({ outcome, rules }: { outcome: Outcome; rules: Detail["input
     <tbody>{outcome.components.map((component) => {
       const rule = rules.find((entry) => entry.id === component.ruleId)
       return <tr key={`${component.kind}/${component.reference}/${component.hypothetical}`}>
-        <td>{label(component.kind)}{component.hypothetical && " (hypothetical)"}</td><td>{component.reference} · {component.eventDate}</td>
+        <td>{label(component.kind)}{component.hypothetical && " (hypothetical)"}</td><td>{component.reference} · {formatDate(component.eventDate)}</td>
         <td>{component.kind === "TransactionFee" ? `${component.basisMinor} order` : formatTry(component.basisMinor)}</td>
-        <td>{component.rate === null ? "Fixed" : `${component.rate} / ${label(component.rounding ?? "")}`}</td>
+        <td>{component.rate === null ? "Fixed" : `${formatRuleRate(component.rate)} / ${label(component.rounding ?? "")}`}</td>
         <td className="money">{formatTry(component.amountMinor)}</td>
-        <td>{component.ruleId && <code>{component.ruleId}</code>}{rule && <p>{rule.terms.start} → {rule.effectiveEnd ?? "Open-ended"}</p>}</td>
+        <td>{component.ruleId && <CopyIdentifier value={component.ruleId} />}{rule && <p>{formatDate(rule.terms.start)} → {rule.effectiveEnd ? formatDate(rule.effectiveEnd) : "Open-ended"}</p>}</td>
       </tr>
     })}</tbody>
   </table></div> : <p>No components could be calculated.</p>
@@ -459,8 +459,8 @@ function ScenarioForm({ base, detail }: { base: string; detail: Detail }) {
     <h3>Counterfactual investigation</h3>
     <form className="marketplace-form" onSubmit={(event) => void evaluate(event)}>
       <div className="marketplace-fields">
-        <label>Hypothetical commission rate <input name="commission" inputMode="decimal" maxLength={10} /></label>
-        <label>Hypothetical processing rate <input name="processing" inputMode="decimal" maxLength={10} /></label>
+        <label>Hypothetical commission rate <input name="commission" inputMode="decimal" maxLength={10} placeholder="0.125 for 12.5%" /></label>
+        <label>Hypothetical processing rate <input name="processing" inputMode="decimal" maxLength={10} placeholder="0.125 for 12.5%" /></label>
         <label>Alternative rule version ID <input name="rule" maxLength={36} /></label>
         <label>Hypothetical refund order <select name="order"><option value="">Select an order</option>
           {input.orders.map((order) => <option key={order.key}>{order.key}</option>)}</select></label>

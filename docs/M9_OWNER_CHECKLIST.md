@@ -19,7 +19,7 @@ fixture_dir=$(mktemp -d)
 python3 tools/generate_import_fixtures.py --suite investigation --seed 42 --output "$fixture_dir"
 ```
 
-1. Tarayıcıda `http://127.0.0.1:18080` adresini açın. A ve B için ayrı sentetik yönetici, A için Finance Analyst, Reviewer ve Auditor oluşturun. Her komut özel bir parola ister. [İlk kurulum](../README.md#bootstrap-and-sign-in)
+1. Tarayıcıda `http://127.0.0.1:18080` adresini açın. A ve B için ayrı sentetik yönetici, A için Finance Analyst, Reviewer ve Auditor oluşturun. Her komut özel bir parola ister. [İlk kurulum](DEVELOPMENT.md#bootstrap-and-sign-in)
 
    ```sh
    docker compose exec app dotnet LedgerLens.Api.dll bootstrap-admin m9-owner-a "Synthetic A" admin-a@example.test
@@ -29,8 +29,8 @@ python3 tools/generate_import_fixtures.py --suite investigation --seed 42 --outp
    docker compose exec app dotnet LedgerLens.Api.dll create-user auditor-a@example.test
    ```
 
-2. A yöneticisiyle oturum açın ve MFA kurulumunu tamamlayın. Üç kullanıcının rolünü [README'deki üyelik işlemini](../README.md#bootstrap-and-sign-in) kullanarak yalnızca A'ya atayın. Her hesap için ayrı tarayıcı profili kullanın. B'ye A'nın işletim rollerini atamayın.
-3. Finansal kontroller için A yöneticisiyle `demo-bank` kaynağını ve `synthetic-try` hesap anahtarını kaydedin. Finance Analyst olarak **Data imports** üzerinden fixture dizinindeki XML dosyalarını ve ardından **Bank CSV** olarak `investigation-bank.csv` dosyasını onaylayın. **Reconciliation** bölümünde hesabı ve `2026-11-30` iş kesim tarihini kullanarak **Start run** düğmesine basın. [Hesap kaydı](../README.md#try-financial-ingestion) · [İnceleme senaryosu](../README.md#run-the-investigation-mvp) · [Beklenen fixture değerleri](../tests/fixtures/investigation/expected.json)
+2. A yöneticisiyle oturum açın ve MFA kurulumunu tamamlayın. Üç kullanıcının rolünü [README'deki üyelik işlemini](DEVELOPMENT.md#bootstrap-and-sign-in) kullanarak yalnızca A'ya atayın. Her hesap için ayrı tarayıcı profili kullanın. B'ye A'nın işletim rollerini atamayın.
+3. Finansal kontroller için A yöneticisiyle `demo-bank` kaynağını ve `synthetic-try` hesap anahtarını kaydedin. Finance Analyst olarak **Data imports** üzerinden fixture dizinindeki XML dosyalarını ve ardından **Bank CSV** olarak `investigation-bank.csv` dosyasını onaylayın. **Reconciliation** bölümünde hesabı ve `2026-11-30` iş kesim tarihini kullanarak **Start run** düğmesine basın. [Hesap kaydı](DEVELOPMENT.md#try-financial-ingestion) · [İnceleme senaryosu](DEVELOPMENT.md#run-the-investigation-mvp) · [Beklenen fixture değerleri](../tests/fixtures/investigation/expected.json)
 
 ## Kontroller ve kabul ölçütleri
 

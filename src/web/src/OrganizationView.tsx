@@ -1,7 +1,7 @@
 import { formatTimestamp } from "./financialDate"
 import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
-import { PageHeader, Pagination, StatusBadge, TableScroll } from "./WorkspaceUi"
+import { CopyIdentifier, PageHeader, Pagination, StatusBadge, TableScroll } from "./WorkspaceUi"
 import { ApiError, api, roleLabels, type Role } from "./sessionApi"
 
 export type OrganizationView = "members" | "audit"
@@ -77,7 +77,7 @@ export default function OrganizationDetails({ organizationId, view, refreshAcces
           </table></TableScroll> : <TableScroll label="Organization audit events"><table className="financial-table">
             <thead><tr><th scope="col">Event</th><th scope="col">Resource</th><th scope="col">Recorded</th></tr></thead>
             <tbody>{result.records.slice(0, pageSize).map((record) => <tr key={record.id}>
-              <th scope="row">{record.action}</th><td>{record.resourceId ?? "—"}</td>
+              <th scope="row">{record.action}</th><td>{record.resourceId ? <CopyIdentifier value={record.resourceId} /> : "—"}</td>
               <td><time dateTime={record.occurredAt}>{formatTimestamp(record.occurredAt)}</time></td>
             </tr>)}</tbody>
           </table></TableScroll>}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { join } from "node:path"
 import { chromium } from "playwright"
-import { signInWithAuthenticator, navigateWorkspace } from "./workspace.browser.mjs"
+import { signInWithAuthenticator, navigateWorkspace, reviewScreenshot } from "./workspace.browser.mjs"
 
 const input = []
 for await (const chunk of process.stdin) input.push(chunk)
@@ -60,6 +60,12 @@ try {
   await proposals().getByText("ADV2026000000004 · 55.00 TRY", { exact: true }).waitFor()
   assert.equal(await button("Review combination allocation").count(), 0)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  if (process.env.LEDGERLENS_REVIEW_DIRECTORY) {
+    await page.setViewportSize({ width: 1280, height: 950 })
+    await proposals().locator("summary").last().blur()
+    await reviewScreenshot(page, "12-grouped-matching", { region: proposals() })
+    await page.setViewportSize({ width: 390, height: 880 })
+  }
 
   await button("Sign out").click()
   await signIn("Reviewer")

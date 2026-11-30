@@ -110,8 +110,12 @@ def main():
                         help="Require enrolled synthetic accounts with accepted steps and unused protected codes.")
     options = parser.parse_args()
     projects = (options.source, options.target)
-    if len(set(projects)) != 2 or not all(re.fullmatch(r"ledgerlens-m9-rehearsal-[a-z0-9-]+", name) for name in projects):
-        parser.error("Specify two distinct disposable ledgerlens-m9-rehearsal Compose projects.")
+    rehearsal_name = r"ledgerlens-m(?:9|10)-rehearsal-[a-z0-9-]+"
+    demo_name = r"ledgerlens-demo-[a-f0-9]{12}"
+    if (options.source == options.target
+            or not re.fullmatch(rf"(?:{rehearsal_name}|{demo_name})", options.source)
+            or not re.fullmatch(rehearsal_name, options.target)):
+        parser.error("Specify a disposable demo or rehearsal source and a separate M9 or M10 rehearsal target.")
     source, target = [table_fingerprints(project) for project in projects]
     missing = sorted(set(source) ^ set(target))
     differing = [name for name in source.keys() & target.keys() if source[name] != target[name]]

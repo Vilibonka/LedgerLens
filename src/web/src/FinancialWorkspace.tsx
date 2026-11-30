@@ -1,7 +1,7 @@
-import { formatTimestamp } from "./financialDate"
+import { formatDate, formatTimestamp } from "./financialDate"
 import { useEffect, useState, type FormEvent } from "react"
 import { Button } from "@/components/ui/button"
-import { PageHeader, Pagination, StatusBadge } from "./WorkspaceUi"
+import { CopyIdentifier, PageHeader, Pagination, StatusBadge } from "./WorkspaceUi"
 import { formatTry } from "./financialMoney"
 import { ApiError, api } from "./sessionApi"
 
@@ -146,7 +146,7 @@ export default function FinancialWorkspace({ organizationId, view, refreshAccess
               <tbody>{(rows.slice(0, pageSize) as (Invoice | Transaction)[]).map((record) => (
                 <tr key={record.id}>
                   <th scope="row">{"invoiceNumber" in record ? record.invoiceNumber : record.externalKey}</th>
-                  <td>{"issueDate" in record ? record.issueDate : record.bookingDate}</td>
+                  <td>{formatDate("issueDate" in record ? record.issueDate : record.bookingDate)}</td>
                   <td>{"issuerKey" in record ? record.issuerKey : <StatusBadge>{record.direction}</StatusBadge>}</td>
                   <td className="money">{formatTry("payableMinor" in record ? record.payableMinor : record.amountMinor)}</td>
                   <td><Button onClick={() => inspect(record.id)}>Inspect</Button></td>
@@ -167,13 +167,13 @@ export default function FinancialWorkspace({ organizationId, view, refreshAccess
           <dt>Original amount</dt><dd>{inspection.value.originalAmount}</dd>
           {"invoiceNumber" in inspection.value ? <>
             <dt>Buyer</dt><dd>{inspection.value.buyerKey ?? "—"}</dd>
-            <dt>Due date</dt><dd>{inspection.value.dueDate ?? "—"}</dd>
+            <dt>Due date</dt><dd>{inspection.value.dueDate ? formatDate(inspection.value.dueDate) : "—"}</dd>
           </> : <>
-            <dt>Account</dt><dd>{inspection.value.bankAccountId}</dd>
+            <dt>Account</dt><dd><CopyIdentifier value={inspection.value.bankAccountId} /></dd>
             <dt>Bank reference</dt><dd>{inspection.value.reference || "—"}</dd>
             <dt>Description</dt><dd>{inspection.value.description ?? "—"}</dd>
           </>}
-          <dt>Import batch</dt><dd>{inspection.value.importBatchId}</dd>
+          <dt>Import batch</dt><dd><CopyIdentifier value={inspection.value.importBatchId} /></dd>
         </dl>
         {"invoiceNumber" in inspection.value && !!inspection.value.lines?.length && <div className="table-scroll" tabIndex={0}>
           <table className="financial-table">

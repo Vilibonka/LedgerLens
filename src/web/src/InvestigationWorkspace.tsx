@@ -1,7 +1,7 @@
-import { formatTimestamp } from "./financialDate"
+import { formatDate, formatTimestamp } from "./financialDate"
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react"
 import { Button } from "@/components/ui/button"
-import { PageHeader, Pagination, StatusBadge } from "./WorkspaceUi"
+import { CopyIdentifier, PageHeader, Pagination, SignedAmount, StatusBadge } from "./WorkspaceUi"
 import { formatTry } from "./financialMoney"
 import { ApiError, api, type Role } from "./sessionApi"
 
@@ -145,10 +145,11 @@ export default function InvestigationWorkspace({ organizationId, view, role, ini
                 <th scope="row"><Button className="investigation-link" onClick={() => setSelected(investigation.id)}>{label(investigation.kind)}</Button>
                   {evidence.candidateCount > 0 && <small>{evidence.candidateCount} invoice candidates</small>}
                   {!!evidence.subsetSearch?.combinations.length && <small>{evidence.subsetSearch.combinations.length} proposed combinations</small>}</th>
-                <td>{accounts && "value" in accounts ? accounts.value.find((item) => item.id === investigation.bankAccountId)?.displayName
-                  ?? investigation.bankAccountId : investigation.bankAccountId}</td>
+                <td>{(accounts && "value" in accounts
+                  ? accounts.value.find((item) => item.id === investigation.bankAccountId)?.displayName
+                  : undefined) ?? <CopyIdentifier value={investigation.bankAccountId} />}</td>
                 <td>{label(investigation.status)}</td><td className="money">{money(evidence.expectedMinor)}</td>
-                <td className="money">{money(evidence.actualMinor)}</td><td className="money">{money(evidence.differenceMinor)}</td>
+                <td className="money">{money(evidence.actualMinor)}</td><td className="money"><SignedAmount minor={evidence.differenceMinor} fallback="Unknown" /></td>
                 <td>{formatTimestamp(investigation.observedAt)}</td>
               </tr>)}</tbody>
             </table>
@@ -189,14 +190,14 @@ function InvestigationDetail({ path, scope, role, close, openMarketplace }: { pa
       return <>
         <section className="panel investigation-panel">
           <h2>{label(investigation.kind)}</h2>
-          <p><StatusBadge tone={investigation.status === "Resolved" ? "positive" : investigation.status === "EvidenceRequested" ? "attention" : "neutral"}>{label(investigation.status)}</StatusBadge> · Cutoff {detail.cutoff} · {detail.observationVersion}</p>
+          <p><StatusBadge tone={investigation.status === "Resolved" ? "positive" : investigation.status === "EvidenceRequested" ? "attention" : "neutral"}>{label(investigation.status)}</StatusBadge> · Cutoff {formatDate(detail.cutoff)} · {detail.observationVersion}</p>
           {marketplace ? <Button onClick={() => openMarketplace(detail.runId)}>Open settlement calculation</Button>
-            : <p className="field-note">Run {detail.runId}. The cutoff filters sources. Opening balances reflect allocations at capture time.</p>}
+            : <p className="field-note">Run <CopyIdentifier value={detail.runId} />. The cutoff filters sources. Opening balances reflect allocations at capture time.</p>}
           {!current && <p role="status">Historical observation. Open the current investigation to record a decision.</p>}
           <dl className="investigation-metrics">
             <div><dt>Expected</dt><dd>{money(evidence.expectedMinor)}</dd></div>
             <div><dt>Observed actual</dt><dd>{money(evidence.actualMinor)}</dd></div>
-            <div><dt>{marketplace ? "Signed impact" : "Difference (actual minus expected)"}</dt><dd>{money(evidence.differenceMinor)}</dd></div>
+            <div><dt>{marketplace ? "Signed impact" : "Difference (actual minus expected)"}</dt><dd><SignedAmount minor={evidence.differenceMinor} fallback="Unknown" /></dd></div>
           </dl>
           {focusInvoice && !focusPayment && <p className="field-note">Due status at cutoff · {evidence.overdue === null ? "Due date unknown"
             : evidence.overdue ? "Overdue" : "Due date has not passed"}</p>}
@@ -222,13 +223,13 @@ function InvestigationDetail({ path, scope, role, close, openMarketplace }: { pa
             <tbody>
               {detail.payments.map((payment) => <tr key={payment.id}>
                 <th scope="row">{payment.externalKey}<small>Bank transaction</small></th>
-                <td>{payment.bookingDate}<small>{payment.reference ?? "Reference absent"} · {payment.counterpartyKey ?? "Counterparty absent"}</small></td>
+                <td>{formatDate(payment.bookingDate)}<small>{payment.reference ?? "Reference absent"} · {payment.counterpartyKey ?? "Counterparty absent"}</small></td>
                 <td><Original scope={scope} source={payment} /></td><td className="money">{formatTry(payment.availableMinor)}</td>
                 <td className="money">{money(detail.current.payments.find((item) => item.id === payment.id)?.availableMinor ?? null)}</td>
               </tr>)}
               {detail.invoices.map((invoice) => <tr key={invoice.id}>
                 <th scope="row">{invoice.reference}<small>Invoice</small></th>
-                <td>{invoice.issuerKey}<small>Issued {invoice.issueDate} · Due {invoice.dueDate ?? "unknown"}</small></td>
+                <td>{invoice.issuerKey}<small>Issued {formatDate(invoice.issueDate)} · Due {invoice.dueDate ? formatDate(invoice.dueDate) : "unknown"}</small></td>
                 <td><Original scope={scope} source={invoice} /></td><td className="money">{formatTry(invoice.outstandingMinor)}</td>
                 <td className="money">{money(detail.current.invoices.find((item) => item.id === invoice.id)?.outstandingMinor ?? null)}</td>
               </tr>)}
@@ -245,7 +246,7 @@ function InvestigationDetail({ path, scope, role, close, openMarketplace }: { pa
               const invoice = detail.invoices.find((item) => item.id === candidate.invoiceId)
               const reviewed = detail.reviewedCandidateIds.includes(candidate.invoiceId)
               return <tr key={candidate.invoiceId}>
-                <th scope="row">{invoice?.reference ?? candidate.invoiceId}<small>{invoice?.issuerKey}</small>
+                <th scope="row">{invoice?.reference ?? <CopyIdentifier value={candidate.invoiceId} />}<small>{invoice?.issuerKey}</small>
                   <span>{label(candidate.strategy)} · {candidate.score}</span>
                   <details className="recon-evidence"><summary>Candidate evidence</summary>
                     <p>{candidate.rationale}</p><p>{candidate.reviewReason}</p>
@@ -269,7 +270,7 @@ function InvestigationDetail({ path, scope, role, close, openMarketplace }: { pa
           <h3>Combined payment proposals</h3>
           <p className="field-note">Bounded subset-sum · {label(evidence.subsetSearch.status)}</p>
           <p>{evidence.subsetSearch.explanation}</p>
-          {evidence.subsetSearch.combinations.map((combination, index) => {
+          {evidence.subsetSearch.combinations.length > 0 && <div className="proposal-grid">{evidence.subsetSearch.combinations.map((combination, index) => {
             const description = combination.lines.map((line) =>
               detail.invoices.find((invoice) => invoice.id === line.invoiceId)?.reference ?? line.invoiceId)
             return <details key={combination.lines.map((line) => line.invoiceId).join("/")} className="recon-evidence" open={index === 0}>
@@ -288,7 +289,7 @@ function InvestigationDetail({ path, scope, role, close, openMarketplace }: { pa
                 postingLabels: description,
               })}>Review combination allocation</Button>}
             </details>
-          })}
+          })}</div>}
         </section>}
         {canDecide && investigation.kind !== "AllocationReview" && (focusInvoice || focusPayment) && <AllocationEditor key={`${detail.runId}/${revision}`} path={path}
           invoiceId={focusInvoice} paymentId={focusPayment} choose={setAction} />}
@@ -396,9 +397,9 @@ function InvestigationHistory({ path, revision, canDecide, choose, showObservati
         : decisions.value.length === 0 ? <p>No decisions recorded.</p> : <ol className="decision-list">
           {decisions.value.slice(0, pageSize).map((item) => <li key={item.id}>
             <strong>{label(item.action)}</strong> · {formatTimestamp(item.decidedAt)}
-            <p>{item.reason}</p><p className="field-note">Actor {item.actorId} · Run {item.runId}
+            <p>{item.reason}</p><p className="field-note">Actor <CopyIdentifier value={item.actorId} /> · Run <CopyIdentifier value={item.runId} />
               {item.beforeStatus !== item.afterStatus && ` · ${label(item.beforeStatus)} → ${label(item.afterStatus)}`}</p>
-            {item.details.candidateInvoiceId && <p className="field-note">Candidate invoice {item.details.candidateInvoiceId}</p>}
+            {item.details.candidateInvoiceId && <p className="field-note">Candidate invoice <CopyIdentifier value={item.details.candidateInvoiceId} /></p>}
             {[...item.details.postings, ...(item.details.reversal ? [item.details.reversal] : [])].map((entry) => <p key={entry.allocationId}>
               {formatTry(entry.amountMinor)} · Invoice remaining {formatTry(entry.invoiceAfter)} · Payment remaining {formatTry(entry.paymentAfter)}
             </p>)}
@@ -412,7 +413,7 @@ function InvestigationHistory({ path, revision, canDecide, choose, showObservati
         : allocations.value.length === 0 ? <p>No allocations for these source records in this account.</p> : <ul className="decision-list">
           {allocations.value.slice(0, pageSize).map((item) => <li key={item.id}>
             <p>{formatTry(item.amountMinor)} allocated · {formatTry(item.reversedMinor)} reversed</p>
-            <p className="field-note">Allocation {item.id} · Run {item.runId}</p>
+            <p className="field-note">Allocation <CopyIdentifier value={item.id} /> · Run <CopyIdentifier value={item.runId} /></p>
             {canDecide && item.reversibleMinor !== "0" && <form className="financial-filters" onSubmit={(event) => {
               event.preventDefault()
               choose({ action: "Reverse", allocationId: item.id, amountMinor: reversalAmount[item.id] ?? item.reversibleMinor })
@@ -431,7 +432,7 @@ function InvestigationHistory({ path, revision, canDecide, choose, showObservati
       {!observations ? <p role="status">Loading observations…</p> : "error" in observations ? <p role="alert">{observations.error}</p>
         : <ul className="decision-list">{observations.value.slice(0, pageSize).map((item) => <li key={item.runId}>
           <Button className="investigation-link" onClick={() => showObservation(item.runId)}>{formatTimestamp(item.observedAt)}</Button>
-          <span className="field-note"> · {item.runId}</span>
+          <span className="field-note"> · <CopyIdentifier value={item.runId} /></span>
         </li>)}</ul>}
       <Pagination page={observationPage + 1} setPage={(next) => setObservationPage(next - 1)} hasNext={!!(observations && "value" in observations && observations.value.length > pageSize)} />
     </section>

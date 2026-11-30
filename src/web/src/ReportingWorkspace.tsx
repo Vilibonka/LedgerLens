@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { Button } from "@/components/ui/button"
+import { formatDate } from "./financialDate"
 import { formatTry } from "./financialMoney"
 import { ApiError, api, type Role } from "./sessionApi"
 import { errorMessage, useWorkspaceQuery } from "./useWorkspaceQuery"
 import { useReportingAccounts } from "./useReportingAccounts"
-import { LoadState, PageHeader, Pagination, StatusBadge, TableScroll } from "./WorkspaceUi"
+import { CopyIdentifier, LoadState, PageHeader, Pagination, SignedAmount, StatusBadge, TableScroll } from "./WorkspaceUi"
 import {
   definitions, discrepancyTypes, label, queryString, reportKinds,
   type Filters, type ReportKind,
@@ -118,7 +119,8 @@ export default function ReportingWorkspace({ scope, role, kind, initialFilters, 
   }
 
   const data = report.data
-  const accountName = (id: string | null) => id === null ? "Unassigned" : accounts.data.find((account) => account.id === id)?.displayName ?? id
+  const accountName = (id: string | null) => id === null ? "Unassigned"
+    : accounts.data.find((account) => account.id === id)?.displayName ?? <CopyIdentifier value={id} />
 
   return <main id="workspace-content" tabIndex={-1} className="workspace finance-workspace">
     <PageHeader title="Reports" actions={canExport && <Button className="btn-primary" disabled={!data || !data.totalCount || exporting || hasEdits}
@@ -189,12 +191,12 @@ export default function ReportingWorkspace({ scope, role, kind, initialFilters, 
                     <th scope="row">{kind === "openDiscrepancies" ? label(row.reference) : row.reference}
                       {definition.secondary && row.scope && <small>{definition.secondary} · {row.scope}</small>}
                     </th>
-                    <td><time dateTime={row.date}>{row.date}</time></td>
-                    {definition.extraDate && <td>{row.dueDate ?? "Unavailable"}</td>}
+                    <td><time dateTime={row.date}>{formatDate(row.date)}</time></td>
+                    {definition.extraDate && <td>{row.dueDate ? formatDate(row.dueDate) : "Unavailable"}</td>}
                     {definition.bank && <td>{accountName(row.bankAccountId)}</td>}
                     <td><StatusBadge tone={["Paid", "Balanced", "Confirmed", "Completed"].includes(row.status) ? "positive"
                       : ["Unresolved", "Underpaid", "Overpaid", "EvidenceRequested", "StatisticsUnavailable"].includes(row.status) ? "attention" : "neutral"}>{label(row.status)}</StatusBadge></td>
-                    {definition.money && [row.original, row.applied, row.remaining].map((value, index) => <td className="money" key={index}>{amount(value)}</td>)}
+                    {definition.money && [row.original, row.applied, row.remaining].map((value, index) => <td className="money" key={index}>{index === 2 && ["settlements", "openDiscrepancies"].includes(kind) ? <SignedAmount minor={value} /> : amount(value)}</td>)}
                     {definition.counts && [row.firstCount, row.secondCount].map((value, index) => <td className="money" key={index}>{value === null ? "Unavailable" : integer.format(value)}</td>)}
                     {hasSource && <td>{row.evidenceId && <a href={`/api/v1${scope}/imports/${row.evidenceId}/original`}>Source file</a>}</td>}
                     {hasActions && <td>

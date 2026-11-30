@@ -4,6 +4,12 @@
 !.env.example
 *.pfx
 *.key
+*.pem
+*.p12
+*.dump
+*.backup
+**/DataProtection-Keys/
+**/__pycache__/
 
 # .NET and editor output
 **/bin/

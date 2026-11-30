@@ -1,4 +1,4 @@
-import { formatTimestamp } from "./financialDate"
+import { formatDate, formatTimestamp } from "./financialDate"
 import { useState, type FormEvent, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import { formatTry } from "./financialMoney"
@@ -126,18 +126,17 @@ function Activity({ data, from }: { data: Overview; from?: string }) {
   const first = from && from > data.chartStart ? from : data.chartStart
   return <section className="panel chart-panel" aria-labelledby="monthly-credits">
     <div className="chart-heading"><div><h3 id="monthly-credits">Received vs. reconciled</h3>
-      <p>By booking month · TRY · {first <= data.chartEnd ? `${first} to ${data.chartEnd}` : "No overlapping chart dates"}</p></div></div>
+      <p>By booking month · TRY · {first <= data.chartEnd ? `${formatDate(first)} to ${formatDate(data.chartEnd)}` : "No overlapping chart dates"}</p></div></div>
     {data.activity.length === 0 ? <p className="chart-empty">No eligible credits in the chart window.</p> : <>
       <ul className="chart-legend" aria-hidden="true"><li><i />Received</li><li><i data-series="reconciled" />Reconciled</li></ul>
       <div className="credit-chart" aria-hidden="true">
         {data.activity.map((row) => <div className="credit-month" key={row.month}>
           <span>{monthLabel.format(new Date(row.month))}</span>
-          <div className="credit-bars" title={`Received ${formatTry(row.receivedMinor)} · Reconciled ${formatTry(row.reconciledMinor)}`}>
-            <div className="bar-track"><span className="bar" style={{ width: width(row.receivedMinor) }} /></div>
-            <div className="bar-track"><span className="bar" data-series="reconciled" style={{ width: width(row.reconciledMinor) }} /></div>
+          <div className="credit-bars">
+            <div className="credit-series"><div className="bar-track"><span className="bar" style={{ width: width(row.receivedMinor) }} /></div><span>{formatTry(row.receivedMinor)}</span></div>
+            <div className="credit-series"><div className="bar-track"><span className="bar" data-series="reconciled" style={{ width: width(row.reconciledMinor) }} /></div><span>{formatTry(row.reconciledMinor)}</span></div>
           </div>
         </div>)}
-        <div className="chart-scale"><span>0 TRY</span><span>{formatTry(max.toString())}</span></div>
       </div>
       <details className="chart-data">
         <summary>View exact monthly amounts</summary>
