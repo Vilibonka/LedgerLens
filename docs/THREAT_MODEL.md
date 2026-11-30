@@ -41,6 +41,11 @@ The test and demonstration boundary is an authorized local LedgerLens instance u
 
 The marketplace parser shares import size, record count, CSRF and preview ownership controls. Scoped identities, registered accounts, cumulative refund caps and atomic confirmation prevent conflicting source records from posting. Published terms are append-only. PostgreSQL rejects overlapping intervals and protects the effective projection. Review decisions require an authorized Reviewer, independent evidence, a reason, a current revision and a unique action key. Deposits use the shared protected invoice-reconciliation payment capacity. Replay and counterfactual requests are bounded and read-only. See [marketplace authorization and verification](TEMPORAL_FINANCIAL_RULES.md).
 
+## M8 combined payment controls
+
+- Imported amounts can force many equivalent subsets or repeated near-misses. The existing reconciliation limiter admits eight concurrent requests per process with zero queued requests. The production scope bounds apply before matching. Indexed evidence filtering, a 24-invoice pool, depth four, per-credit and shared state budgets, and bounded returned alternatives limit CPU and retained data. Cancellation and a five-second operational deadline cover investigation evaluation. Timeout responses omit private workload details and commit no data. Limit evidence is visible to scoped financial readers. [Search limits](MATCHING_ALGORITHMS.md#limits-and-fallback)
+- A UUID or amount from a proposal grants no posting authority. A reviewer submits a reasoned allocation using the same authenticated, CSRF-protected and organization-scoped action. The server rechecks separation of duties, the retained observation, revision, current source scope and live bank and invoice capacity. The database serializes competing writes and records the result with its audit event.
+
 ## Evidence and milestones
 
 M1 starts dependency auditing and secret scanning, uses loopback bindings, and tests limited health responses. M2 through M8 add security regression tests as each trust boundary is implemented. M9 includes OWASP ZAP baseline and authenticated DAST, controlled manual penetration testing, project-specific Semgrep rules where they add coverage, manual secure code review, and SCA/SBOM. Use the authorized local application with synthetic roles and records.

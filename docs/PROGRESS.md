@@ -8,6 +8,23 @@ Verified on 2026-11-30.
 - **M5** is implemented and verified locally. Finance Analysts prepare investigations, Reviewers post and reverse reasoned allocations, and Auditors inspect sources and decision history. See [matching review and financial investigations](INVESTIGATIONS.md).
 - **M6** is implemented and verified locally. Marketplace settlements use immutable temporal rules, traceable source components, reviewed bank and refund decisions, historical balances, deterministic replay and read-only scenarios. See the [marketplace contract and demo](TEMPORAL_FINANCIAL_RULES.md).
 - **M7** is implemented and verified locally. The organization workspace adds role-aware navigation, persistent themes, a financial dashboard, seven filterable reports and audited CSV downloads.
+- **M8** is implemented and verified locally. Combined payment proposals use a bounded search and the existing review workflow. Engine, PostgreSQL and HTTP benchmark results are recorded with reproduction commands.
+
+## M8 verification
+
+The invoice reconciliation run adds bounded, deterministic combined payment proposals to the existing investigation evidence. The search uses post-run TRY capacity, payer and date eligibility, one issuer, and an eligible reference anchor when supplied. It records alternatives, limitations and missing remittance evidence. Reviewers can prepare a reasoned split through the existing allocation dialog. [Matching policy and limits](MATCHING_ALGORITHMS.md#m8-combined-payment-proposals)
+
+| Check | Result |
+|---|---|
+| .NET Release | 105 passed, 0 failed, 0 skipped. Separate runs passed 61 unit/API tests and 44 real PostgreSQL tests. M8 adds six domain tests and three PostgreSQL tests. |
+| Financial and access controls | PostgreSQL verified candidate-only persistence without a revision change, Reviewer and Analyst separation, Auditor and cross-tenant scope, CSRF, altered or over-capacity postings, and concurrent review through independent connections. Only one decision posted the two intended amounts. A forced evaluation timeout wrote no run or financial records and the same key succeeded on retry. The 2,001-transaction scope returned 422. Existing shared marketplace capacity, compensating reversals, and saved result replay passed regression tests. |
+| Browser | Six Playwright Chromium journeys passed against Compose and PostgreSQL. The M8 journey showed two 100 TRY alternatives at 390 px, opened the second alternative with the keyboard in dark theme, confirmed the 40/60 TRY split with a reason, and checked Auditor read access. The other journeys covered ingestion, automatic reconciliation, investigated allocations and reversals, marketplace history, and reporting. |
+| Build and runtime | Locked .NET restore, Release build, EF model verification, npm install, lint, type checking, Vite build, Compose configuration and clean stack startup passed. Fresh PostgreSQL 18.7 applied the existing migrations. Readiness moved from 200 to 503 during database shutdown and recovered to 200 on restart. Liveness stayed 200. The rootless image build used the documented temporary host networking override. |
+| Algorithm comparison | The baseline and advanced strategies ran on 1,000, 10,000 and 100,000 source records. The largest measurement used 100 separate engine batches. The application limits each run to 2,000 invoices and 2,000 bank transactions. Proposal recall rose from 66.67% to 100%, F1 rose from 70.59% to 73.47%, and precision fell from 75.00% to 58.06%. Median execution time and allocated bytes increased at every measured size. Both strategies recorded zero incorrect automatic allocations and zero invariant violations on the synthetic datasets. [Benchmark methodology and results](BENCHMARKS.md) |
+| Import and full workflow performance | Across seven measured samples, the 997-row bank import ran at 3,473 rows/s including preview and confirmation. A separate 1,000-record snapshot capture had a 22.37 ms median. The full reconciliation request had a 342.79 ms median, and the reasoned two-line reviewer write had a 37.84 ms median. [Database and HTTP results](BENCHMARKS.md#recorded-postgresql-and-http-results) |
+| Local baseline scans | NuGet and npm reported no known vulnerable dependencies. Gitleaks reported no findings in Git history or the worktree. `actionlint` passed. |
+
+M8 reuses the existing schema. The local baseline is ready for the separately authorized M9 assessment. Hosted CI and production behavior remain outside the local verification record.
 
 ## M7 verification
 

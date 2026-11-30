@@ -107,6 +107,16 @@ internal sealed class PostgreSqlApplication(string? connectionOverride = null) :
     public sealed class TestClock : TimeProvider
     {
         public TimeSpan Offset { private get; set; }
+        public bool ExpireReconciliationEvaluation { private get; set; }
         public override DateTimeOffset GetUtcNow() => DateTimeOffset.UtcNow + Offset;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            if (!ExpireReconciliationEvaluation || dueTime != LedgerLens.Domain.Reconciliation.SubsetMatching.OperationalTimeout)
+                return base.CreateTimer(callback, state, dueTime, period);
+
+            callback(state);
+            return base.CreateTimer(callback, state, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        }
     }
 }

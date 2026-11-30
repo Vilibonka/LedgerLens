@@ -174,6 +174,18 @@ def generate_investigation(seed):
     return files
 
 
+def generate_advanced(seed):
+    files = {}
+    for index, amount in enumerate((4_000, 6_000, 4_500, 5_500), start=1):
+        reference = f"ADV2026{index:09d}"
+        identity = uuid.uuid5(uuid.NAMESPACE_URL, f"ledgerlens.synthetic/advanced/{seed}/{index}")
+        files[f"advanced-{index}.xml"] = invoice(reference, identity, amount).encode()
+    files["advanced-bank.csv"] = bank_csv([
+        [ACCOUNT, "combined-evidence", "2026-11-04", "100,00", "TRY", "", "VKN:0000000001", "Synthetic combined payment"],
+    ])
+    return files
+
+
 def generate_marketplace(seed):
     market, merchant = "synthetic-market", f"seller-{seed}"
     headers = ("Type;Marketplace;Merchant;Id;OrderId;SettlementId;EventDate;BookingDate;Currency;"
@@ -231,13 +243,13 @@ def generate_marketplace(seed):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--suite", choices=["ingestion", "reconciliation", "investigation", "marketplace"], default="ingestion")
+    parser.add_argument("--suite", choices=["ingestion", "reconciliation", "investigation", "marketplace", "advanced"], default="ingestion")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", type=Path, required=True)
     arguments = parser.parse_args()
     arguments.output.mkdir(parents=True, exist_ok=True)
     generator = {"ingestion": generate, "reconciliation": generate_reconciliation, "investigation": generate_investigation,
-                 "marketplace": generate_marketplace}[arguments.suite]
+                 "marketplace": generate_marketplace, "advanced": generate_advanced}[arguments.suite]
     files = generator(arguments.seed)
     if any((arguments.output / name).exists() for name in files):
         parser.error("Choose an output directory without existing fixture files.")

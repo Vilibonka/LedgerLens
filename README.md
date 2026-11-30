@@ -169,7 +169,12 @@ for suite in imports reconciliation investigation marketplace reporting; do
     *) python3 "tests/smoke/$suite.py" || break ;;
   esac
 done
+docker compose restart app
+docker compose up -d --wait
+python3 tests/smoke/investigation.py --advanced
 ```
+
+The [M8 benchmark report](docs/BENCHMARKS.md) includes commands for the seeded engine comparisons and separate PostgreSQL and HTTP measurements.
 
 Run the smoke check and PostgreSQL tests against a disposable local Compose instance. Integration tests create synthetic rows that persist until the test database is retired. The populated-M4 upgrade test creates and drops its own temporary database using the local Compose owner connection. The smoke check queries PostgreSQL, verifies the served frontend, briefly stops the database to test the health contract, and restarts it. CI also uses [Gitleaks](https://github.com/gitleaks/gitleaks) to scan Git history and the checked-out files. To scan an uncommitted local worktree, copy only the files intended for Git into a temporary directory.
 

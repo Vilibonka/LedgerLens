@@ -29,6 +29,12 @@ The [M4 reconciliation contract](MATCHING_ALGORITHMS.md) defines the exact-refer
 
 The [M5 investigation contract](INVESTIGATIONS.md) defines evidence scoring, discrepancy identity, reviewed decisions, allocation reversals, and the snapshot cutoff semantics.
 
+### Combined payment proposals
+
+An invoice reconciliation run can propose covering the remaining balance of a bank credit with two to four open invoices. The bank payer must match each invoice buyer. The invoices must share an issuer and fall within the 30 days ending on the booking date. A supplied reference must uniquely identify an eligible invoice in the combination. The run uses TRY balances after automatic postings and considers prior ledger activity, rejected import conflicts and duplicate-looking credits.
+
+Matching Review includes cases with a combined proposal. The investigation shows the captured source records, each amount, proposed total, remaining bank balance, supporting and missing evidence, alternatives and any search limitation. An independent Reviewer can use a proposal to populate a reasoned allocation through the existing review workflow. The authorized decision validates the current case, financial revision and balances. See [search policy and bounds](MATCHING_ALGORITHMS.md#m8-combined-payment-proposals).
+
 ## Historical calculations and reporting
 
 - Store effective-dated commission, fixed fee, percentage, processing fee, refund, and rounding rules. Publish immutable rule sets. Reconstruct historical settlement totals and return component-level calculations. Reject overlapping rules within the same applicable scope and open a discrepancy when a required rule is missing.

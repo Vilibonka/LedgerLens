@@ -32,6 +32,8 @@ public sealed record Discrepancy(DiscrepancyKind Kind, string ConditionKey, Guid
 {
     public Guid? AllocationId { get; init; }
     public ImportConflictInput? RejectedImport { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SubsetSearch? SubsetSearch { get; init; }
 }
 
 public static class InvestigationEngine
@@ -39,8 +41,25 @@ public static class InvestigationEngine
     public const string Version = "investigation-v1";
     public const int CandidateWindowDays = 30;
 
-    public static Discrepancy[] Observe(ReconciliationSnapshot snapshot, ReconciliationOutcome outcome)
+    public static Discrepancy[] ObserveWithCombinations(ReconciliationSnapshot snapshot, ReconciliationOutcome outcome,
+        out int statesExplored, CancellationToken ct = default)
     {
+        var observations = Observe(snapshot, outcome, ct);
+        var searches = SubsetMatching.Find(snapshot, outcome, out statesExplored, ct);
+        for (var index = 0; index < observations.Length; index++)
+        {
+            var observation = observations[index];
+            if (observation.RejectedImport is null && observation.TransactionId is { } transactionId
+                && searches.TryGetValue(transactionId, out var search))
+                observations[index] = observation with { SubsetSearch = search };
+        }
+
+        return observations;
+    }
+
+    public static Discrepancy[] Observe(ReconciliationSnapshot snapshot, ReconciliationOutcome outcome, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
         var observations = new List<Discrepancy>();
         var invoices = ExactReferenceEngine.OrdinalSnapshot(snapshot).Invoices;
         var invoiceBalances = outcome.Invoices.ToDictionary(value => value.InvoiceId, value => value.OutstandingAfter);
@@ -55,6 +74,7 @@ public static class InvestigationEngine
 
         foreach (var decision in outcome.Transactions.Where(value => value.AvailableAfter > 0))
         {
+            ct.ThrowIfCancellationRequested();
             var payment = payments[decision.TransactionId];
             var reference = NormalizeReference(payment.Reference);
             var ranked = invoices.Select(invoice => (Invoice: invoice, Strategy: Strategy(payment, decision, invoice,

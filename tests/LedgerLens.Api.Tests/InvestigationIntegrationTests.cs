@@ -18,6 +18,173 @@ public sealed class InvestigationIntegrationTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task CombinedProposalRemainsEvidenceUntilAnIndependentReviewerPostsWithinLiveCapacity()
+    {
+        await using var app = new PostgreSqlApplication();
+        var fixture = await SetUpAsync(app, 4_000);
+        var foreign = await SetUpAsync(app, 6_000);
+        var second = await AddInvoiceAsync(app, fixture.OrganizationId, "SYN2026000000042", 6_000);
+        var payment = await AddPaymentAsync(app, fixture, fixture.FirstAccount, "combined", 10_000, reference: null);
+        using var finance = await AnalystAsync(app, fixture);
+        using var outsider = await AnalystAsync(app, foreign);
+        using var reviewer = await ReaderAsync(app, fixture, OrganizationRole.Reviewer);
+        using var competitor = await ReaderAsync(app, fixture, OrganizationRole.Reviewer);
+        using var auditor = await ReaderAsync(app, fixture, OrganizationRole.Auditor);
+        using var forbidden = await StartAsync(auditor, fixture.OrganizationId, fixture.FirstAccount, Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        var run = await RunAsync(finance, fixture);
+        var path = await CaseAsync(auditor, fixture, "UnmatchedBankTransaction", transaction: payment);
+        var detail = await auditor.GetFromJsonAsync<JsonElement>(path, Ct);
+        var search = detail.GetProperty("evidence").GetProperty("subsetSearch");
+        Assert.Equal("Complete", search.GetProperty("status").GetString());
+        Assert.Equal("bounded-subset-sum-v1", detail.GetProperty("observationVersion").GetString());
+        var combination = Assert.Single(search.GetProperty("combinations").EnumerateArray());
+        Assert.Equal("10000", combination.GetProperty("totalMinor").GetString());
+        Assert.Equal("0", combination.GetProperty("paymentRemainingMinor").GetString());
+        Assert.Equal(2, detail.GetProperty("invoices").GetArrayLength());
+        var lines = combination.GetProperty("lines").EnumerateArray()
+            .ToDictionary(value => value.GetProperty("invoiceId").GetGuid(), value => value.GetProperty("proposedMinor").GetString());
+        Assert.Equal("4000", lines[fixture.InvoiceId]);
+        Assert.Equal("6000", lines[second]);
+        var matchingReview = await auditor.GetFromJsonAsync<JsonElement>(
+            CaseRoute(fixture.OrganizationId) + "?candidates=true", Ct);
+        Assert.Single(matchingReview.EnumerateArray());
+        await PostgreSqlApplication.AssertGetAsync(outsider, path, HttpStatusCode.NotFound);
+        await PostgreSqlApplication.AssertGetAsync(outsider,
+            path.Replace(fixture.OrganizationId.ToString(), foreign.OrganizationId.ToString(), StringComparison.Ordinal),
+            HttpStatusCode.NotFound);
+
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<LedgerLensDbContext>();
+        Assert.Equal(["4000", "6000"], detail.GetProperty("current").GetProperty("invoices").EnumerateArray()
+            .Select(value => value.GetProperty("outstandingMinor").GetString()).Order().ToArray());
+        Assert.Equal("10000", detail.GetProperty("current").GetProperty("payments")[0].GetProperty("availableMinor").GetString());
+        Assert.Equal(0, await FinancialRevision.ReadAsync(db, fixture.OrganizationId, Ct));
+        Assert.Empty(await db.ReconciliationAllocations.Where(value => value.OrganizationId == fixture.OrganizationId).ToArrayAsync(Ct));
+
+        var intent = await RequestAsync(reviewer, path, new()
+        {
+            Action = "Allocate", Postings = [new(payment, fixture.InvoiceId, "4000"), new(payment, second, "6000")]
+        });
+        using var denied = await SendAsync(finance, path, intent);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        using var csrf = await SendAsync(reviewer, path, intent, csrf: false);
+        Assert.Equal(HttpStatusCode.BadRequest, csrf.StatusCode);
+        using var foreignInvoice = await SendAsync(reviewer, path,
+            intent with { Postings = [new(payment, foreign.InvoiceId, "6000")] });
+        Assert.Equal(HttpStatusCode.Conflict, foreignInvoice.StatusCode);
+        using var excess = await SendAsync(reviewer, path,
+            intent with { Postings = [new(payment, fixture.InvoiceId, "4000"), new(payment, second, "6001")] });
+        Assert.Equal(HttpStatusCode.Conflict, excess.StatusCode);
+        using var forgedApproval = await SendAsync(reviewer, path,
+            intent with { Action = "ConfirmCandidate", Postings = null, CandidateInvoiceId = second });
+        Assert.Equal(HttpStatusCode.BadRequest, forgedApproval.StatusCode);
+        await db.Memberships.Where(value => value.OrganizationId == fixture.OrganizationId
+            && value.UserId == fixture.Finance.User.Id)
+            .ExecuteUpdateAsync(update => update.SetProperty(value => value.Role, OrganizationRole.Reviewer), Ct);
+        using var selfReview = await SendAsync(finance, path, intent);
+        Assert.Equal(HttpStatusCode.Forbidden, selfReview.StatusCode);
+
+        await using var gate = await ConnectAsync();
+        await using var probe = await ConnectAsync();
+        await using var hold = await gate.BeginTransactionAsync(Ct);
+        await LockOrganizationAsync(gate, hold, fixture.OrganizationId);
+        var accepted = SendAsync(reviewer, path, intent);
+        await WaitForAdvisoryAsync(probe, fixture.OrganizationId, false, 1);
+        var rival = SendAsync(competitor, path, intent with { RequestId = Guid.NewGuid() });
+        await WaitForAdvisoryAsync(probe, fixture.OrganizationId, false, 2);
+        await hold.CommitAsync(Ct);
+        using var firstResponse = await accepted;
+        using var secondResponse = await rival;
+        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+        await AssertProblemAsync(secondResponse, "stale-review");
+        await AssertInvoiceAsync(db, fixture.InvoiceId, 0);
+        await AssertInvoiceAsync(db, second, 0);
+        await AssertPaymentAsync(db, payment, 0);
+        Assert.Equal(1, await FinancialRevision.ReadAsync(db, fixture.OrganizationId, Ct));
+        Assert.Equal(2, await db.ReconciliationAllocations.CountAsync(value => value.OrganizationId == fixture.OrganizationId, Ct));
+        Assert.Equal(1, await db.AuditEvents.CountAsync(value => value.OrganizationId == fixture.OrganizationId
+            && value.Action == "investigation.Allocate", Ct));
+        var replay = $"/api/v1/organizations/{fixture.OrganizationId}/reconciliation/runs/{run}/reproduce";
+        Assert.True((await auditor.GetFromJsonAsync<JsonElement>(replay, Ct)).GetProperty("matchesStored").GetBoolean());
+        Assert.Equal(search.GetRawText(), (await auditor.GetFromJsonAsync<JsonElement>(path, Ct)).GetProperty("evidence")
+            .GetProperty("subsetSearch").GetRawText());
+    }
+
+    [Fact]
+    public async Task OperationalTimeoutWritesNothingAndTheSameRequestCanBeRetried()
+    {
+        await using var app = new PostgreSqlApplication();
+        var fixture = await SetUpAsync(app, 4_000);
+        var payment = await AddPaymentAsync(app, fixture, fixture.FirstAccount, "automatic", 4_000);
+        using var finance = await AnalystAsync(app, fixture);
+        var request = Guid.NewGuid();
+        app.ImportClock.ExpireReconciliationEvaluation = true;
+        using var timeout = await StartAsync(finance, fixture.OrganizationId, fixture.FirstAccount, request);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, timeout.StatusCode);
+        Assert.Equal("urn:ledgerlens:evaluation-timeout", (await timeout.Content.ReadFromJsonAsync<JsonElement>(Ct))
+            .GetProperty("type").GetString());
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<LedgerLensDbContext>();
+        Assert.False(await db.ReconciliationRuns.AnyAsync(value => value.OrganizationId == fixture.OrganizationId, Ct));
+        Assert.False(await db.InvestigationObservations.AnyAsync(value => value.OrganizationId == fixture.OrganizationId, Ct));
+        Assert.False(await db.AuditEvents.AnyAsync(value => value.OrganizationId == fixture.OrganizationId
+            && value.Action == "reconciliation.completed", Ct));
+        Assert.False(await db.PaymentBalances.AnyAsync(value => value.BankTransactionId == payment, Ct));
+        app.ImportClock.ExpireReconciliationEvaluation = false;
+        using var retry = await StartAsync(finance, fixture.OrganizationId, fixture.FirstAccount, request);
+        Assert.Equal(HttpStatusCode.Created, retry.StatusCode);
+        await AssertPaymentAsync(db, payment, 0);
+    }
+
+    [Fact]
+    public async Task CostlyCandidatePoolIsRetainedAsAReviewableLimitAndOversizedScopeIsRejected()
+    {
+        await using var app = new PostgreSqlApplication();
+        var fixture = await SetUpAsync(app, 100);
+        var payment = await AddPaymentAsync(app, fixture, fixture.FirstAccount, "limited", 200, reference: null);
+        await using var runtime = await ConnectAsync();
+        await using (var invoices = new NpgsqlCommand("""
+            INSERT INTO "Invoices" ("Id", "OrganizationId", "ImportBatchId", "Source", "IssuerKey", "BuyerKey",
+                "InvoiceNumber", "SourceUuid", "IssueDate", "Currency", "PayableMinor", "OriginalAmount", "SourceLocation")
+            SELECT gen_random_uuid(), "OrganizationId", "ImportBatchId", "Source", "IssuerKey", "BuyerKey",
+                'LIMIT-' || number, gen_random_uuid(), "IssueDate", "Currency", "PayableMinor", "OriginalAmount", "SourceLocation"
+            FROM "Invoices" CROSS JOIN generate_series(1, 24) AS number WHERE "Id" = $1
+            """, runtime))
+        {
+            invoices.Parameters.AddWithValue(fixture.InvoiceId);
+            Assert.Equal(24, await invoices.ExecuteNonQueryAsync(Ct));
+        }
+        await using (var payments = new NpgsqlCommand("""
+            INSERT INTO "BankTransactions" ("Id", "OrganizationId", "BankAccountId", "ImportBatchId", "Source",
+                "ExternalKey", "BookingDate", "Currency", "AmountMinor", "OriginalAmount", "SourceLocation")
+            SELECT gen_random_uuid(), $1, $2, $3, 'fixture-bank', 'large-' || number, DATE '2026-11-04',
+                'TRY', 1, 'synthetic', 'fixture' FROM generate_series(1, 2001) AS number
+            """, runtime))
+        {
+            payments.Parameters.AddWithValue(fixture.OrganizationId);
+            payments.Parameters.AddWithValue(fixture.SecondAccount);
+            payments.Parameters.AddWithValue(fixture.BankBatchId);
+            Assert.Equal(2_001, await payments.ExecuteNonQueryAsync(Ct));
+        }
+        using var finance = await AnalystAsync(app, fixture);
+        using var auditor = await ReaderAsync(app, fixture, OrganizationRole.Auditor);
+        await RunAsync(finance, fixture);
+        var path = await CaseAsync(auditor, fixture, "UnmatchedBankTransaction", transaction: payment);
+        var detail = await auditor.GetFromJsonAsync<JsonElement>(path, Ct);
+        Assert.Equal("CandidateLimit", detail.GetProperty("evidence").GetProperty("subsetSearch").GetProperty("status").GetString());
+        Assert.Equal(0, detail.GetProperty("evidence").GetProperty("subsetSearch").GetProperty("combinations").GetArrayLength());
+        Assert.Equal("200", detail.GetProperty("current").GetProperty("payments")[0].GetProperty("availableMinor").GetString());
+        using var tooLarge = await StartAsync(finance, fixture.OrganizationId, fixture.SecondAccount, Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, tooLarge.StatusCode);
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<LedgerLensDbContext>();
+        Assert.Equal(1, await db.ReconciliationRuns.CountAsync(value => value.OrganizationId == fixture.OrganizationId, Ct));
+        Assert.False(await db.ReconciliationAllocations.AnyAsync(value => value.OrganizationId == fixture.OrganizationId, Ct));
+        Assert.Equal(0, await FinancialRevision.ReadAsync(db, fixture.OrganizationId, Ct));
+    }
+
+    [Fact]
     public async Task GoldenSplitInstallmentsAndPartialReversalPersistConservedBalancesAndImmutableRun()
     {
         await using var app = new PostgreSqlApplication();

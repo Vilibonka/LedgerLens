@@ -16,11 +16,17 @@ interface Candidate {
   supportingEvidence: string[]; contradictions: string[]; missingEvidence: string[]
   proposedMinor: string; invoiceRemainingMinor: string; paymentRemainingMinor: string; reviewReason: string
 }
+interface Combination {
+  issuerKey: string; lines: { invoiceId: string; proposedMinor: string }[]
+  totalMinor: string; paymentRemainingMinor: string
+  supportingEvidence: string[]; contradictions: string[]; missingEvidence: string[]
+}
 interface Evidence {
   transactionId: string | null; invoiceId: string | null
   expectedMinor: string | null; actualMinor: string | null; differenceMinor: string | null; overdue: boolean | null
   confirmedEvidence: string[]; possibleCauses: string[]; missingEvidence: string[]; candidateCount: number; candidates: Candidate[]
   rejectedImport: { uploadSha256: string; row: number; claimedMinor: string } | null
+  subsetSearch?: { status: string; explanation: string; combinations: Combination[] }
 }
 interface Source {
   id: string; reference: string | null; source: string; importBatchId: string; sourceLocation: string
@@ -137,7 +143,8 @@ export default function InvestigationWorkspace({ organizationId, view, role, ini
                 <th scope="col" className="money">Actual</th><th scope="col" className="money">Difference</th><th scope="col">Last observed</th></tr></thead>
               <tbody>{rows.value.slice(0, pageSize).map(({ investigation, evidence }) => <tr key={investigation.id}>
                 <th scope="row"><Button className="investigation-link" onClick={() => setSelected(investigation.id)}>{label(investigation.kind)}</Button>
-                  {evidence.candidateCount > 0 && <small>{evidence.candidateCount} candidates</small>}</th>
+                  {evidence.candidateCount > 0 && <small>{evidence.candidateCount} invoice candidates</small>}
+                  {!!evidence.subsetSearch?.combinations.length && <small>{evidence.subsetSearch.combinations.length} proposed combinations</small>}</th>
                 <td>{accounts && "value" in accounts ? accounts.value.find((item) => item.id === investigation.bankAccountId)?.displayName
                   ?? investigation.bankAccountId : investigation.bankAccountId}</td>
                 <td>{label(investigation.status)}</td><td className="money">{money(evidence.expectedMinor)}</td>
@@ -257,6 +264,31 @@ function InvestigationDetail({ path, scope, role, close, openMarketplace }: { pa
               </tr>
             })}</tbody>
           </table></div>
+        </section>}
+        {evidence.subsetSearch && <section className="panel investigation-panel">
+          <h3>Combined payment proposals</h3>
+          <p className="field-note">Bounded subset-sum · {label(evidence.subsetSearch.status)}</p>
+          <p>{evidence.subsetSearch.explanation}</p>
+          {evidence.subsetSearch.combinations.map((combination, index) => {
+            const description = combination.lines.map((line) =>
+              detail.invoices.find((invoice) => invoice.id === line.invoiceId)?.reference ?? line.invoiceId)
+            return <details key={combination.lines.map((line) => line.invoiceId).join("/")} className="recon-evidence" open={index === 0}>
+              <summary>Combination {index + 1} · {formatTry(combination.totalMinor)} proposed</summary>
+              <p>Issuer {combination.issuerKey} · {formatTry(combination.paymentRemainingMinor)} bank balance after proposed allocation</p>
+              <ul className="decision-list">{combination.lines.map((line, position) =>
+                <li key={line.invoiceId}>{description[position]} · {formatTry(line.proposedMinor)}</li>)}</ul>
+              <EvidenceList title="Supports" items={combination.supportingEvidence} />
+              <EvidenceList title="Contradictions" items={combination.contradictions} />
+              <EvidenceList title="Missing evidence" items={combination.missingEvidence} />
+              {canDecide && evidence.transactionId && <Button onClick={() => setAction({
+                action: "Allocate",
+                postings: combination.lines.map((line) => ({
+                  transactionId: evidence.transactionId!, invoiceId: line.invoiceId, amountMinor: line.proposedMinor,
+                })),
+                postingLabels: description,
+              })}>Review combination allocation</Button>}
+            </details>
+          })}
         </section>}
         {canDecide && investigation.kind !== "AllocationReview" && (focusInvoice || focusPayment) && <AllocationEditor key={`${detail.runId}/${revision}`} path={path}
           invoiceId={focusInvoice} paymentId={focusPayment} choose={setAction} />}

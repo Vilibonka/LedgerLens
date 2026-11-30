@@ -1,4 +1,4 @@
-# M4 deterministic reconciliation
+# Reconciliation and matching algorithms
 
 ## Exact-reference policy
 
@@ -57,3 +57,29 @@ On the verification machine, twenty warm runs on 500 invoices and 1,000 payments
 ## M5 matching and review
 
 The M5 automatic result identifies as `exact-reference-v2`. It retains the M4 evidence gate and reserves previously allocated or restored payment funds for review. A rejected upload that conflicts with an accepted payment identity or a uniquely matched invoice identity also requires review. Past M4 runs retain `exact-reference-v1`, input and result hashes, and read-only reproducibility. The saved M5 investigation observations complement the immutable automatic result. See [candidate scoring, case classification and review](INVESTIGATIONS.md).
+
+## M8 combined payment proposals
+
+The invoice run evaluates `bounded-subset-sum-v1` after the exact-reference calculation. The retained `exact-reference-v1` and `exact-reference-v2` snapshots, canonical outcomes, configuration fingerprints and reproduction route keep their original contracts. New observations with a combined search status store the strategy version and evidence alongside the existing investigation inputs. The ordinary single-invoice ranking remains available.
+
+### Eligibility and ordering
+
+- Use the invoice and credit balances after the automatic pass. Include a previously allocated or reversed credit only for its remaining available funds. Outgoing records, including cash-refund debits, cannot participate.
+- Require TRY, the captured organization, bank source and account, a UBL-TR invoice with a known issuer, and a buyer that agrees with the bank counterparty. Only positive, open invoice balances within 0–30 days before booking are eligible. Each combination uses one issuer.
+- If the bank supplied a reference, require a unique normalized reference among invoices issued by booking, consistent payer and invoice context, and include that invoice in every proposed combination. An exact-reference conflict, conflicting payment import, or duplicate-looking credit stops the search. Invoices with rejected identity conflicts are excluded and the evidence records that exclusion.
+- Index normalized references and buyer cohorts. Cohorts use sorted issue dates and binary search for the booking window. Traverse issuers by first eligible invoice and invoices by issue date, ordinal reference, issuer, source UUID and database ID. When present, the reference anchor comes first. DFS visits subsets in that stable order. The proposal carries each invoice identity and amount, total, bank remainder, source support and any missing remittance evidence. An amount fit can coexist with several plausible allocations.
+
+### Limits and fallback
+
+| Boundary | Limit and outcome |
+|---|---|
+| Snapshot | The existing run caps each of the invoice and bank record sets at 2,000. The endpoint returns HTTP 422 for larger scopes. |
+| Candidate pool | At most 24 eligible invoices per credit, including any reference anchor. A larger pool yields `CandidateLimit` and no combinations. |
+| Depth | Two to four invoices per exact-cover proposal. A complete search is exhaustive within this policy. |
+| Search states | 4,096 per credit and 100,000 per run. A state is one attempted invoice extension, including pruned extensions. Exhaustion yields `StateLimit` or `RunLimit` and withholds partial results for the affected credit. |
+| Alternatives | Five returned per credit. Finding a sixth yields `ResultLimit` and labels the five alternatives as incomplete. |
+| Cancellation and deadline | The investigation stage checks cancellation, including in the search loop. The five-second operational deadline returns a generic HTTP 503 with no run, observations, allocations or audit writes. It is an operational failure, distinct from a deterministic search limit. |
+
+DFS subtracts each positive balance from the positive remaining target only when it fits. Every leaf therefore conserves the exact bank capacity without storing a monetary sum table or risking signed 64-bit addition overflow. Search depth and the evidence cap bound per-credit scratch and result size. See [the comparative results and alternatives](BENCHMARKS.md).
+
+The proposal creates no financial entry. An independent Reviewer can prefill the existing reasoned `Allocate` action. The server applies the same case and revision checks, live caps, transaction lock, audit event and separation of duties as any reviewed split.

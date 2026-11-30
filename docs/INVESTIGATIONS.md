@@ -14,6 +14,8 @@ The window is inclusive from the issue date through day 30 for normalized and co
 
 Candidate evidence identifies the sources, strategy, score, rationale, supporting facts, contradictions, missing data, suggested amount and both resulting balances. The proposed amount is the smaller of the remaining bank funds and invoice balance observed after the automatic run. Confirmation uses that persisted amount and rechecks both live caps. Manual allocation can use independent remittance evidence to support a different split or override. The reviewer gives a reason for every line set and has access to the original accepted file.
 
+Combined payment proposals appear alongside single-invoice candidates and keep the existing case classification. Matching Review includes any case with a visible proposal. The source table includes the original invoices for every alternative and shows live balances separately. The Reviewer can copy one combination into the existing allocation dialog, confirm the line amounts and supply an independent reason. Auditors can inspect the same retained proposals and decision history. Search-limited cases without a proposal remain accessible in Discrepancies. [Combined payment eligibility and limits](MATCHING_ALGORITHMS.md#m8-combined-payment-proposals)
+
 ## Discrepancies and recurrence
 
 | Classification | Observation |

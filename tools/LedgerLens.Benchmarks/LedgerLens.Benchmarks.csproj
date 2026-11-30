@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/backend/LedgerLens.Domain/LedgerLens.Domain.csproj" />
+    <ProjectReference Include="../../src/backend/LedgerLens.Infrastructure/LedgerLens.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

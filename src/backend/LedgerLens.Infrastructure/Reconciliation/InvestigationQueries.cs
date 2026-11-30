@@ -38,12 +38,14 @@ public static class InvestigationQueries
                     investigation.ObservedAt = run.CompletedAt;
             }
 
-            investigation.HasCandidates = evidence.Candidates.Length > 0;
+            investigation.HasCandidates = evidence.Candidates.Length > 0 || evidence.SubsetSearch?.Combinations.Length > 0;
+            var version = run.AlgorithmVersion == LedgerLens.Domain.Marketplace.SettlementEngine.Version
+                ? run.AlgorithmVersion : evidence.SubsetSearch is null ? InvestigationEngine.Version : SubsetMatching.Version;
             db.InvestigationObservations.Add(new()
             {
                 OrganizationId = run.OrganizationId, BankAccountId = run.BankAccountId, CaseId = investigation.Id,
                 RunId = run.Id, ObservedAt = run.CompletedAt,
-                AlgorithmVersion = run.AlgorithmVersion == LedgerLens.Domain.Marketplace.SettlementEngine.Version ? run.AlgorithmVersion : InvestigationEngine.Version, Evidence = ReconciliationEvidence.Serialize(evidence)
+                AlgorithmVersion = version, Evidence = ReconciliationEvidence.Serialize(evidence)
             });
         }
     }

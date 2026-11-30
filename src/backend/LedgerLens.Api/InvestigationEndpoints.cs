@@ -69,6 +69,8 @@ internal static class InvestigationEndpoints
         var run = await LoadRunAsync(db, investigation, observation.RunId, ct);
         var evidence = Evidence(observation.Evidence);
         var invoiceIds = evidence.Candidates.Select(value => value.InvoiceId).Append(evidence.InvoiceId ?? Guid.Empty).ToHashSet();
+        if (evidence.SubsetSearch is { } search)
+            invoiceIds.UnionWith(search.Combinations.SelectMany(value => value.Lines).Select(value => value.InvoiceId));
         var paymentIds = evidence.RelatedTransactionIds.Append(evidence.TransactionId ?? Guid.Empty).ToHashSet();
         var balances = await LiveBalancesAsync(db, run.Snapshot, invoiceIds, paymentIds, ct);
         var revision = await FinancialRevision.ReadAsync(db, organizationId, ct);

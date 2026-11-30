@@ -55,7 +55,21 @@ internal static class ReconciliationEndpoints
 
         ct.ThrowIfCancellationRequested();
         var outcome = ExactReferenceEngine.Run(snapshot);
-        var observations = InvestigationEngine.Observe(snapshot, outcome);
+        Discrepancy[] observations;
+        using (var deadline = new CancellationTokenSource(SubsetMatching.OperationalTimeout, clock))
+        using (var budget = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token))
+        {
+            try
+            {
+                observations = InvestigationEngine.ObserveWithCombinations(snapshot, outcome, out _, budget.Token);
+                budget.Token.ThrowIfCancellationRequested();
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested && deadline.IsCancellationRequested)
+            {
+                return Results.Problem(title: "Reconciliation evaluation timed out. Retry using the same request ID.",
+                    statusCode: 503, type: "urn:ledgerlens:evaluation-timeout");
+            }
+        }
         var postings = outcome.Transactions.Where(value => value.AllocatedMinor > 0).ToArray();
         var snapshotJson = ReconciliationEvidence.Serialize(snapshot);
         var outcomeJson = ReconciliationEvidence.Serialize(outcome);
