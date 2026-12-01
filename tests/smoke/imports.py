@@ -20,8 +20,9 @@ class Api:
         self.origin = origin
         self.opener = build_opener(HTTPCookieProcessor(CookieJar()))
 
-    def request(self, path, *, method="GET", body=None, media="application/json", protect=False, expected=200):
-        headers = {}
+    def request(self, path, *, method="GET", body=None, media="application/json", protect=False, expected=200,
+                headers=None):
+        headers = dict(headers or {})
         if body is not None:
             headers["Content-Type"] = media
         if protect:
@@ -144,8 +145,14 @@ def main():
         padded = (first / "invoice-normal.xml").read_bytes().ljust(limit, b" ")
         within_limit = analyst.json(route, method="POST", body=padded, media="application/xml", protect=True)
         assert within_limit["canConfirm"] and within_limit["duplicates"] == 1
-        analyst.request(route, method="POST", body=b"x" * (limit + 1),
-                        media="application/xml", protect=True, expected=413)
+        # The server can reject the declared length before accepting any upload bytes.
+        declared_oversize = analyst.json(route, method="POST", body=b"", media="application/xml",
+                                        protect=True, expected=413,
+                                        headers={"Content-Length": str(limit + 1), "Expect": "100-continue"})
+        streamed_oversize = analyst.json(route, method="POST", body=b"x" * (limit + 1),
+                                        media="application/xml", protect=True, expected=413,
+                                        headers={"Transfer-Encoding": "chunked"})
+        assert declared_oversize["title"] == streamed_oversize["title"] == "The 5 MiB file limit was exceeded."
         print(f"Verified all {len(fixture['inOrder'])} golden files against PostgreSQL through the application.", flush=True)
         if args.browser:
             browser_data = Path(temp) / "browser"
