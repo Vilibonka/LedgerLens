@@ -1,4 +1,4 @@
-# Initial LedgerLens portfolio release · draft
+# LedgerLens v1.0.0 portfolio release · proposed
 
 LedgerLens is a financial reconciliation and investigation workspace for synthetic TRY records. It explains how invoices, bank payments and marketplace statements produced a balance, preserves the inputs and rule versions behind decisions, and gives reviewers a traceable path from evidence to posting.
 
@@ -18,8 +18,8 @@ Use a local Docker Engine, Compose and OpenSSL. The default stack builds the ASP
 
 ## Scope and limitations
 
-This release is for synthetic-data portfolio use. Reconciliation supports TRY and the documented file formats. Search, request, upload and export scopes are bounded. The legacy Bookworm advisory gate remains open. Production readiness, certified accounting and live banking integration are outside the verified scope.
+LedgerLens is a software engineering portfolio application for synthetic TRY financial data. Reconciliation supports the documented file formats and bounds search, request, upload and export scopes. LedgerLens carries no accounting software certification. Production banking and marketplace operation remain unverified. The legacy Bookworm advisory gate remains open.
 
-Local security evidence includes STRIDE, AI-assisted source review, five Semgrep rules, authenticated passive ZAP, Trivy, Gitleaks and CycloneDX. The selected ASVS controls include 18 verified, eight partially verified, one not tested and one not applicable. Authenticated active DAST, project-owner manual security testing, independent human assurance and production infrastructure verification remain deferred. [Security assessment](SECURITY_ASSESSMENT.md)
+Scoped security hardening and authenticated passive DAST are complete for the isolated portfolio configuration using default PostgreSQL Alpine. Local evidence includes STRIDE, AI-assisted source review, five Semgrep rules, passive ZAP, Trivy, Gitleaks and CycloneDX. The selected ASVS controls include 18 verified, eight partially verified, one not tested and one not applicable. Authenticated active DAST, project-owner manual security assessment, independent human assurance and production infrastructure verification remain deferred. [Security assessment](SECURITY_ASSESSMENT.md)
 
-A version, tag and publication date are pending the separate publication decision. Hosted GitHub Actions verification is pending. MIT license.
+Version v1.0.0 is proposed. Public publication and release require separate owner approval. [Hosted verification](PROGRESS.md#m10-b-private-publication-checkpoint) · [MIT license](../LICENSE)
