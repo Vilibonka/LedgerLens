@@ -2,6 +2,8 @@
 
 Use this procedure with two disposable, loopback-bound Compose projects and synthetic data. Keep any existing installation and its Bookworm volume intact. PostgreSQL 18.7 logical archives can be restored into another PostgreSQL 18.7 cluster. Source and target use separate volumes because GNU libc and musl produce different collation behavior. The restore rebuilds indexes under the target rules. Never mount a Bookworm data directory into Alpine.
 
+Alpine is the only supported v1.0.0 database profile. Bookworm is retained solely for legacy migration and recovery. It remains outside the approved secure deployment scope, fails its separate security gate and has no owner-approved vulnerability risk acceptance. [Hosted findings](SECURITY_FINDINGS.md#hosted-alpine-package-update)
+
 ## Prepare the source and target
 
 1. Build both pinned images. Use `-f compose.yaml -f compose.bookworm.yaml` for the source and `-f compose.yaml` for the target. Use distinct project names beginning with `ledgerlens-m9-rehearsal-`, distinct loopback ports and independently generated credentials. Keep the database name `ledgerlens` and the three packaged role names. PostgreSQL initialization creates the roles and database-level grants. The dump will preserve ownership and object grants. Keep the target application and migration service stopped until the restore finishes.
@@ -42,7 +44,7 @@ The 2026-11-30 MFA rehearsal used the final MFA application build on both images
 
 On 2026-12-01, all 119 .NET tests passed against that restored Alpine database, including 54 PostgreSQL tests. EF Core detected no pending model changes.
 
-If a restore or verification fails, keep traffic on Bookworm. Stop the failed target and start the original Bookworm stack with its original volume and credentials. If the target has ever accepted real writes, reconcile those changes before any rollback. This procedure authorizes no live cutover. Remove rehearsal archives and disposable synthetic volumes when their evidence is recorded.
+If a rehearsal restore or verification fails, stop the failed target. For isolated recovery, reopen the original Bookworm source with its original volume and credentials. Keep the source restricted to the migration or recovery environment. Any live cutover or reconciliation of writes made after cutover requires separate authorization and verification. Remove rehearsal archives and disposable synthetic volumes when their evidence is recorded.
 
 ## Default Alpine restore rehearsal
 

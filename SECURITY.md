@@ -8,7 +8,9 @@ The maintainer triages private reports by affected version, trust boundary, demo
 
 ## Portfolio assessment scope
 
-On 2026-12-01, the project owner approved M9 closure for the isolated, synthetic-data portfolio application with default PostgreSQL Alpine. The evidence includes security hardening, automated checks, authenticated passive DAST and agent-assisted functional checks. The reviewed register has no unresolved confirmed critical or high findings for the default configuration. Legacy Bookworm's failing advisory gate remains open. [Scope decision](docs/PLAN.md#m9-portfolio-scope-decision) · [Finding register](docs/SECURITY_FINDINGS.md)
+On 2026-12-01, the project owner approved M9 closure for the isolated, synthetic-data portfolio application. PostgreSQL Alpine is the only supported v1.0.0 database profile. The reported Alpine BusyBox and OpenSSL advisories were remediated, and the subsequent hosted scan cleared the critical and high gate. Scanner results describe the scanned revision and advisory data at the time of the run. [Scope decision](docs/PLAN.md#m9-portfolio-scope-decision) · [Hosted findings](docs/SECURITY_FINDINGS.md#hosted-alpine-package-update)
+
+Bookworm is retained solely for legacy migration and recovery. It remains outside the approved secure deployment scope and fails its separate critical and high severity gate. The project owner has granted no risk acceptance for its unresolved vulnerabilities. [Migration and recovery](docs/POSTGRESQL_MIGRATION.md)
 
 Authenticated active DAST, owner-led manual penetration testing and security assessment, independent third-party assessment, and production verification of the reverse proxy, distributed rate limiting and key management are deferred. Production readiness and independent assurance remain unverified. The ASVS mapping covers selected controls only. [Future security assurance](docs/ROADMAP.md#future-security-assurance) · [ASVS matrix](docs/ASVS_MATRIX.md)
 

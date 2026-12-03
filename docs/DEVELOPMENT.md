@@ -18,7 +18,7 @@ docker compose config --quiet
 docker compose up --build --wait
 ```
 
-Fresh installations use the patched PostgreSQL 18 Alpine image, the `ledgerlens-alpine` Compose project and its own database volume. Existing Bookworm installations can use `docker compose -f compose.yaml -f compose.bookworm.yaml` with their original project name, environment and volume. See the [logical migration and rollback procedure](POSTGRESQL_MIGRATION.md) before moving any data.
+Fresh installations use the patched PostgreSQL 18 Alpine image, the `ledgerlens-alpine` Compose project and its own database volume. To migrate or recover an existing Bookworm volume in isolation, use `docker compose -f compose.yaml -f compose.bookworm.yaml` with its original project name, environment and volume. See the [logical migration and rollback procedure](POSTGRESQL_MIGRATION.md) before moving any data.
 
 PostgreSQL initializes three separate identities on the first start. The one-shot `migrate` service applies the checked-in EF Core migrations before the application starts. To apply migrations on demand after building the images, use `docker compose run --rm migrate`. The migrator must own the database objects, and the runtime login must be named `ledgerlens_runtime`.
 

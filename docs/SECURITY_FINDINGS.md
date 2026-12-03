@@ -20,6 +20,8 @@ The 2026-12-01 portfolio closure review found no unresolved confirmed critical o
 
 On 2026-12-03, the hosted Trivy gate found seven high matches across CVE-2026-107494, CVE-2026-124709 and CVE-2026-140044 in the default PostgreSQL Alpine database image. The image now requires the Alpine fixes, `libcrypto3` and `libssl3` at least `3.5.10-r0` and `busybox`, `busybox-binsh` and `ssl_client` at least `1.37.0-r32`. The repository and application image reports produced no high or critical gate matches. The legacy Bookworm database still failed, with three critical and 100 high package matches in that run. [Hosted scan](https://github.com/Vilibonka/LedgerLens/actions/runs/47147728360) · [Alpine 3.24 security database](https://secdb.alpinelinux.org/v3.24/main.json)
 
+The hosted scan of the patched revision passed the Alpine gate using advisory data updated at 13:06:23 UTC on 2026-12-03. Its legacy Bookworm gate still failed. This evidence applies to that revision and advisory snapshot. The v1.0.0 owner decision limits support to Alpine and retains Bookworm for legacy migration and recovery only. No risk acceptance has been granted for the unresolved Bookworm findings. [Patched hosted scan](https://github.com/Vilibonka/LedgerLens/actions/runs/47149545674)
+
 ## PostgreSQL image advisory triage
 
 The installed build is PostgreSQL 18.7. Package versions in the image include Debian base dependencies and dependencies compiled into the entrypoint helper. The sanitized local assessment inventory retains advisory ID, package, installed and fixed versions, scanner severity, target and status. A reported upstream fix can still be absent from the current image.

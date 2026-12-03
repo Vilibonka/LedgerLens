@@ -47,7 +47,7 @@ The separate M8 application measurements recorded a **22.37 ms** median PostgreS
 
 ## Quick start
 
-Use a local Docker Engine with Compose v2 or later and OpenSSL. The supported portfolio profile uses PostgreSQL 18 Alpine and builds the web and API images. Create `.env` from the template once per installation, then put a separate `openssl rand -hex 24` value in each of its three password fields.
+Use a local Docker Engine with Compose v2 or later and OpenSSL. PostgreSQL 18 Alpine is the only supported database profile for the v1.0.0 portfolio release. Compose builds the web and API images. Create `.env` from the template once per installation, then put a separate `openssl rand -hex 24` value in each of its three password fields.
 
 ```sh
 umask 077
@@ -85,7 +85,7 @@ The M9 portfolio assessment combined STRIDE threat modelling, AI-assisted source
 | Operations and local recovery | [Development](docs/DEVELOPMENT.md), [PostgreSQL recovery](docs/POSTGRESQL_MIGRATION.md) |
 | Portfolio and release | [CV and interview material](docs/PORTFOLIO.md), [changelog](CHANGELOG.md), [roadmap](docs/ROADMAP.md) |
 
-LedgerLens is a synthetic-data portfolio application. Certified accounting, live banking or marketplace connections, real financial data and production operation are outside the verified scope. Reconciliation supports TRY, UBL-TR invoice XML and the documented CSV formats. Candidate search and report exports have explicit limits. The legacy Bookworm image has an open advisory gate. See the roadmap for future security assurance and wider reconciliation scope.
+LedgerLens is a synthetic-data portfolio application. Certified accounting, live banking or marketplace connections, real financial data and production operation are outside the verified scope. Reconciliation supports TRY, UBL-TR invoice XML and the documented CSV formats. Candidate search and report exports have explicit limits. Legacy Bookworm is retained solely for migration and recovery. It still fails its separate security gate, and the owner has granted no risk acceptance for its vulnerabilities. Scanner results describe the scanned revision and advisory data at the time of the run. [Security findings](docs/SECURITY_FINDINGS.md) · [Legacy migration and recovery](docs/POSTGRESQL_MIGRATION.md)
 
 ## License
 

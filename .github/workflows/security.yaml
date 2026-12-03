@@ -1,4 +1,4 @@
-name: Security evidence
+name: Release security (Alpine)
 
 on:
   pull_request:
@@ -50,37 +50,32 @@ jobs:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      matrix:
-        postgres-target: [bookworm, alpine-candidate]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Install Trivy
-        env:
-          TRIVY_SHA256: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+      - name: Install pinned supply-chain tools
         run: |
-          archive="$RUNNER_TEMP/trivy.tar.gz"
-          curl --fail --silent --show-error --location \
-            https://github.com/aquasecurity/trivy/releases/download/v0.76.2/trivy_0.76.2_Linux-64bit.tar.gz \
-            --output "$archive"
-          printf '%s  %s\n' "$TRIVY_SHA256" "$archive" | sha256sum --check
-          tar -xzf "$archive" -C "$RUNNER_TEMP" trivy
+          bash security/install-supply-chain-tools.sh "$RUNNER_TEMP"
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Build the Compose images
-        env:
-          POSTGRES_TARGET: ${{ matrix.postgres-target }}
         run: |
           docker build -t ledgerlens-security-image .
-          docker build --target "$POSTGRES_TARGET" -t ledgerlens-security-db infrastructure/postgres
+          docker build --target alpine-candidate -t ledgerlens-security-db infrastructure/postgres
       - name: Scan the repository and images and generate CycloneDX inventories
+        id: scan
         run: bash security/supply-chain.sh "$RUNNER_TEMP/supply-chain" ledgerlens-security-image
+      - name: Validate the CycloneDX 1.7 inventories
+        if: ${{ !cancelled() && (steps.scan.outcome == 'success' || steps.scan.outcome == 'failure') }}
+        run: |
+          for component in repository application database; do
+            cyclonedx validate --input-format json --input-version v1_7 --fail-on-errors \
+              --input-file "$RUNNER_TEMP/supply-chain/$component.cdx.json"
+          done
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
-          name: supply-chain-evidence-${{ matrix.postgres-target }}
+          name: supply-chain-evidence-alpine-candidate
           path: |
             ${{ runner.temp }}/supply-chain/*.cdx.json
             ${{ runner.temp }}/supply-chain/tool.json

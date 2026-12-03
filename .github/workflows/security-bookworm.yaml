@@ -1,0 +1,49 @@
+name: Legacy Bookworm security
+
+on:
+  schedule:
+    - cron: "23 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bookworm-image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install pinned supply-chain tools
+        run: |
+          bash security/install-supply-chain-tools.sh "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Build the legacy Bookworm image
+        run: docker build --target bookworm -t ledgerlens-security-db infrastructure/postgres
+      - name: Scan Bookworm and generate its CycloneDX inventory
+        run: |
+          report_dir="$RUNNER_TEMP/supply-chain"
+          mkdir -p "$report_dir"
+          trivy image --scanners vuln --list-all-pkgs --image-src docker --format json --timeout 5m --no-progress \
+            --output "$report_dir/database.json" ledgerlens-security-db
+          trivy image --image-src docker --format cyclonedx --timeout 5m --no-progress \
+            --output "$report_dir/database.cdx.json" ledgerlens-security-db
+          trivy version --format json > "$report_dir/tool.json"
+      - name: Enforce the legacy advisory gate
+        id: gate
+        run: python3 security/check-advisories.py trivy "$RUNNER_TEMP/supply-chain/database.json"
+      - name: Validate the CycloneDX 1.7 inventory
+        if: ${{ !cancelled() && (steps.gate.outcome == 'success' || steps.gate.outcome == 'failure') }}
+        run: |
+          cyclonedx validate --input-format json --input-version v1_7 --fail-on-errors \
+            --input-file "$RUNNER_TEMP/supply-chain/database.cdx.json"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: supply-chain-evidence-bookworm
+          path: |
+            ${{ runner.temp }}/supply-chain/database.cdx.json
+            ${{ runner.temp }}/supply-chain/tool.json
+          if-no-files-found: ignore
