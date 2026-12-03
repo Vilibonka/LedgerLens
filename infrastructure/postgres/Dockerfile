@@ -4,7 +4,9 @@ RUN CGO_ENABLED=0 GOTOOLCHAIN=local GOBIN=/out go install -trimpath -ldflags '-d
 
 # Use a separate volume and a logical restore for data copied from Bookworm.
 FROM postgres:18.7-alpine3.24@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71 AS alpine-candidate
-RUN apk add --no-cache --upgrade 'libxml2>=2.13.9-r5'
+RUN apk add --no-cache --upgrade \
+    'busybox>=1.37.0-r32' 'busybox-binsh>=1.37.0-r32' 'ssl_client>=1.37.0-r32' \
+    'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' 'libxml2>=2.13.9-r5'
 COPY --from=gosu --chmod=0755 /out/gosu /usr/local/bin/gosu
 RUN gosu postgres true
 USER postgres

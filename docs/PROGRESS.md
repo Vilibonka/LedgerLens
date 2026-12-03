@@ -1,6 +1,6 @@
 # Progress
 
-Verified on 2026-12-01.
+Verified on 2026-12-03.
 
 ## Milestones
 
@@ -22,6 +22,7 @@ On 2026-12-01, the authenticated GitHub CLI confirmed the existing private `Vili
 - The candidate's [Verify LedgerLens run](https://github.com/Vilibonka/LedgerLens/actions/runs/46544128621) passed locked restore, backend build, 65 .NET unit/API tests, dependency audits, Gitleaks, frontend checks and Compose health. The oversized-import client encountered a broken pipe while the server was returning an early HTTP 413. Subsequent Chromium and PostgreSQL integration steps were skipped in that run.
 - The correction tests rejection of the declared upload size and oversized streamed content separately. The smoke test and Chromium journey passed locally on fresh PostgreSQL Alpine. Its [Verify LedgerLens push run](https://github.com/Vilibonka/LedgerLens/actions/runs/46545392789) passed Gitleaks, locked dependency installation, builds, lint, type checking, 65 .NET unit/API tests, 54 PostgreSQL integration tests, seven Chromium journeys, the EF model check and NuGet and npm advisory audits. All 119 .NET tests passed with zero skips.
 - The corrected revision's [Security evidence push run](https://github.com/Vilibonka/LedgerLens/actions/runs/46545393093) passed seven helper tests, five Semgrep rule tests and the 91-target scan with zero findings and diagnostics. Push events skip the Trivy, CycloneDX and passive ZAP jobs. The [hosted security workflow history](https://github.com/Vilibonka/LedgerLens/actions/workflows/security.yaml) records complete runs triggered by manual dispatch or the schedule.
+- The documentation revision passed [Verify LedgerLens](https://github.com/Vilibonka/LedgerLens/actions/runs/47147726831). Its first [full hosted security run](https://github.com/Vilibonka/LedgerLens/actions/runs/47147728360) passed Semgrep and authenticated passive ZAP. ZAP verified 139 exchanges for four authenticated roles and returned two informational alerts. All six uploaded CycloneDX inventories passed schema validation. The Trivy database dated 2026-12-03 reported seven high package matches across three Alpine advisories and retained the legacy Bookworm gate failure. The Alpine image now requires Alpine's fixed BusyBox and OpenSSL package versions. [Finding record](SECURITY_FINDINGS.md#hosted-alpine-package-update)
 - GitHub's rendered candidate README contains the benchmark tables, security disclosures, screenshot reference and Mermaid block. Its 21 relative paths resolve in the remote tree. All ten GitHub screenshots match the reviewed PNGs. The diagram source from the GitHub HTML rendered in Chromium. The [proposed v1.0.0 release](RELEASE_DRAFT.md) awaits separate public publication and release approval.
 
 ## M10-A local verification
